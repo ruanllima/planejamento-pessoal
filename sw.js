@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ritm-v2.0.0-ui-polish';
+const CACHE_NAME = 'ritm-v2.1.0-etapa1-ui';
 const STATIC_ASSETS = [
   './',
   './index.html',

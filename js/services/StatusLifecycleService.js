@@ -12,7 +12,7 @@ export class StatusLifecycleService {
 
     for (const ev of events) {
       if (isEventInFuture(ev, now)) {
-        if (ev.status === EVENT_STATUS.FAILED || ev.status === EVENT_STATUS.DONE) {
+        if (ev.status !== EVENT_STATUS.PENDING || ev.manual_status_override) {
           changed.push({
             ...ev,
             status: EVENT_STATUS.PENDING,

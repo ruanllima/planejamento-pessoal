@@ -37,6 +37,11 @@
     inset 0 -1px 0 0 var(--lg-specular-side);
   padding: 5px 6px;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: layout style;
 }
 
 .app-nav::before {
@@ -146,6 +151,8 @@
     flex-direction: column;
     gap: var(--space-6);
     flex-shrink: 0;
+    transform: none;
+    will-change: auto;
   }
 
   .app-nav::before {
