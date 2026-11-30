@@ -20,11 +20,18 @@
 
 .app-nav {
   position: fixed;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  left: 14px;
-  right: 14px;
-  max-width: 480px;
-  margin: 0 auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  right: auto;
+  width: min(480px, calc(100% - 28px));
+  max-width: none;
+  margin: 0;
+  transform: translate3d(-50%, 0, 0);
+  -webkit-transform: translate3d(-50%, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  contain: layout style;
   z-index: 40;
   border-radius: 24px;
   background: var(--lg-surface);
@@ -132,6 +139,10 @@
     right: auto;
     max-width: none;
     margin: 0;
+    transform: none;
+    -webkit-transform: none;
+    will-change: auto;
+    contain: none;
     width: 230px;
     height: 100vh;
     border-radius: 0;

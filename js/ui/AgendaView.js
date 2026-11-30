@@ -31,19 +31,16 @@ export class AgendaView {
 
     this.viewMode = 'week';
     this.lastNonMonthMode = 'week';
-    this._pendingSlideDir = null;
+    this._prevViewModeForPill = null;
     this.anchorDate = toDateStr(new Date());
     this._scrollToTodayPending = false;
+
+    window.addEventListener('resize', () => this._positionViewModePill(), { passive: true });
   }
 
   setViewMode(nextMode, { animate = true } = {}) {
     if (nextMode === this.viewMode) return;
-    const order = { day: 0, week: 1, month: 2 };
-    if (animate && order[nextMode] !== undefined && order[this.viewMode] !== undefined) {
-      this._pendingSlideDir = order[nextMode] > order[this.viewMode] ? 'left' : 'right';
-    } else {
-      this._pendingSlideDir = null;
-    }
+    this._prevViewModeForPill = animate ? this.viewMode : null;
     this.viewMode = nextMode;
     if (nextMode !== 'month') {
       this.lastNonMonthMode = nextMode;
@@ -81,11 +78,14 @@ export class AgendaView {
         <div class="agenda-controls-row">
           <div class="segmented-control date-nav-capsule" role="group" aria-label="Navegação de período">
             <button type="button" class="seg-btn seg-nav-arrow" id="nav-prev" aria-label="Período anterior">‹</button>
+            <span class="nav-capsule-divider" aria-hidden="true"></span>
             <button type="button" class="seg-btn seg-nav-today" id="nav-today">Hoje</button>
+            <span class="nav-capsule-divider" aria-hidden="true"></span>
             <button type="button" class="seg-btn seg-nav-arrow" id="nav-next" aria-label="Próximo período">›</button>
           </div>
 
-          <div class="segmented-control" role="group" aria-label="Modo de visualização">
+          <div class="segmented-control view-mode-slider" id="view-mode-slider" role="group" aria-label="Modo de visualização">
+            <span class="seg-sliding-pill" aria-hidden="true"></span>
             <button type="button" class="seg-btn ${this.viewMode === 'day' ? 'active' : ''}" data-mode="day">Dia</button>
             <button type="button" class="seg-btn ${this.viewMode === 'week' ? 'active' : ''}" data-mode="week">Semana</button>
             <button type="button" class="seg-btn ${this.viewMode === 'month' ? 'active' : ''}" data-mode="month">Mês</button>
@@ -96,19 +96,10 @@ export class AgendaView {
       <div id="agenda-content"></div>
     `;
 
+    this._positionViewModePill();
     this._bindHeaderEvents();
 
     const contentEl = this.container.querySelector('#agenda-content');
-    if (this._pendingSlideDir) {
-      const dirClass = this._pendingSlideDir === 'left' ? 'slide-enter-left' : 'slide-enter-right';
-      this._pendingSlideDir = null;
-      contentEl.classList.add(dirClass);
-      contentEl.addEventListener(
-        'animationend',
-        () => contentEl.classList.remove(dirClass),
-        { once: true }
-      );
-    }
     if (this.viewMode === 'day') {
       this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
     } else if (this.viewMode === 'week') {
@@ -164,7 +155,49 @@ export class AgendaView {
     return '';
   }
 
+  _positionViewModePill() {
+    const slider = this.container.querySelector('#view-mode-slider');
+    if (!slider) return;
+    const pill = slider.querySelector('.seg-sliding-pill');
+    const activeBtn = slider.querySelector(`.seg-btn[data-mode="${this.viewMode}"]`);
+    if (!pill || !activeBtn) return;
+
+    const prevMode = this._prevViewModeForPill;
+    this._prevViewModeForPill = null;
+    const prevBtn = prevMode ? slider.querySelector(`.seg-btn[data-mode="${prevMode}"]`) : null;
+
+    if (prevBtn && prevBtn !== activeBtn) {
+      pill.classList.remove('is-animated');
+      pill.style.width = `${prevBtn.offsetWidth}px`;
+      pill.style.transform = `translate3d(${prevBtn.offsetLeft}px, 0, 0)`;
+      // Force reflow so browser registers starting position before gliding to activeBtn
+      void pill.offsetWidth;
+      pill.classList.add('is-animated');
+      pill.style.width = `${activeBtn.offsetWidth}px`;
+      pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+    } else {
+      pill.classList.remove('is-animated');
+      pill.style.width = `${activeBtn.offsetWidth}px`;
+      pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+    }
+  }
+
+  _flashCapsuleButton(btnId) {
+    this._pendingPressedCapsuleBtnId = btnId;
+  }
+
+  _applyPendingCapsuleFlash() {
+    if (!this._pendingPressedCapsuleBtnId) return;
+    const btn = this.container.querySelector(`#${this._pendingPressedCapsuleBtnId}`);
+    this._pendingPressedCapsuleBtnId = null;
+    if (!btn) return;
+    btn.classList.add('is-pressed');
+    setTimeout(() => btn.classList.remove('is-pressed'), 180);
+  }
+
   _bindHeaderEvents() {
+    this._applyPendingCapsuleFlash();
+
     this.container.querySelectorAll('.seg-btn[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextMode = btn.dataset.mode;
@@ -175,6 +208,7 @@ export class AgendaView {
     });
 
     this.container.querySelector('#nav-today').addEventListener('click', () => {
+      this._flashCapsuleButton('nav-today');
       this.anchorDate = toDateStr(new Date());
       if (this.viewMode === 'week') {
         this._scrollToTodayPending = true;
@@ -183,6 +217,7 @@ export class AgendaView {
     });
 
     this.container.querySelector('#nav-prev').addEventListener('click', () => {
+      this._flashCapsuleButton('nav-prev');
       if (this.viewMode === 'day') this.anchorDate = addDays(this.anchorDate, -1);
       else if (this.viewMode === 'week') this.anchorDate = addDays(this.anchorDate, -7);
       else {
@@ -194,6 +229,7 @@ export class AgendaView {
     });
 
     this.container.querySelector('#nav-next').addEventListener('click', () => {
+      this._flashCapsuleButton('nav-next');
       if (this.viewMode === 'day') this.anchorDate = addDays(this.anchorDate, 1);
       else if (this.viewMode === 'week') this.anchorDate = addDays(this.anchorDate, 7);
       else {
