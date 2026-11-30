@@ -1,99 +1,101 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0D0F12" id="meta-theme-color" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Ritm</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/variables.css" />
-  <link rel="stylesheet" href="./css/base.css" />
-  <link rel="stylesheet" href="./css/layout.css" />
-  <link rel="stylesheet" href="./css/components.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d0f12" />
+  <title>Ritmo — Agenda Adaptativa</title>
+  <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-    <!-- Filtro óptico SVG de refração líquida para camadas flutuantes (Liquid Glass) -->
-  <svg width="0" height="0" style="position:fixed;pointer-events:none;opacity:0" aria-hidden="true">
-    <defs>
-      <filter id="ritm-liquid-refraction" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.022" numOctaves="2" seed="7" result="liquidNoise" />
-        <feGaussianBlur in="liquidNoise" stdDeviation="1.8" result="smoothMap" />
-        <feDisplacementMap in="SourceGraphic" in2="smoothMap" scale="5" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
-
-  <div class="app-shell">
-    <nav class="app-nav" aria-label="Navegação Principal">
-      <div class="nav-brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-title">Ritm</span>
+  <div id="app" class="app-shell">
+    <header class="top-header">
+      <div class="header-main-row">
+        <div class="month-year-label" id="headerMonthYear">Novembro 2026</div>
+        <div class="header-context-badge" id="headerContextBadge">Hoje</div>
       </div>
-      <div class="nav-items" role="tablist">
-        <button class="nav-btn active" data-tab="agenda" data-agenda-shortcut="home" role="tab" aria-selected="true" aria-label="Início (Agenda)" title="Início">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/><path d="M9.5 21v-6a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5v6"/></svg>
-          <span class="nav-desktop-label">Início</span>
-        </button>
-        <button class="nav-btn" data-tab="agenda" data-agenda-shortcut="month" role="tab" aria-selected="false" aria-label="Visão Mensal" title="Mês">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4.5" width="18" height="16.5" rx="3"/>
-            <line x1="16" y1="2.5" x2="16" y2="6.2"/>
-            <line x1="8" y1="2.5" x2="8" y2="6.2"/>
-            <line x1="3" y1="9.2" x2="21" y2="9.2"/>
-            <text id="nav-cal-today-num" x="12" y="17.2" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.2" font-weight="700" font-family="inherit">27</text>
-          </svg>
-          <span class="nav-desktop-label">Mês</span>
-        </button>
-        <button class="nav-btn" data-tab="compensations" role="tab" aria-selected="false" aria-label="Compensações" title="Compensações">
-          <div class="nav-icon-wrap">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M7 10h13l-4-4"/>
-              <path d="M17 14H4l4 4"/>
+
+      <div class="view-switcher-capsule" id="viewSwitcherCapsule" role="tablist" aria-label="Modo de visualização">
+        <div class="capsule-indicator" id="capsuleIndicator"></div>
+        <button type="button" class="capsule-btn is-active" data-view="day" role="tab" aria-selected="true">Dia</button>
+        <button type="button" class="capsule-btn" data-view="week" role="tab" aria-selected="false">Semana</button>
+        <button type="button" class="capsule-btn" data-view="month" role="tab" aria-selected="false">Mês</button>
+      </div>
+
+      <div class="date-stepper-bar" id="dateStepperBar">
+        <button type="button" class="stepper-nav-btn" id="prevPeriodBtn" aria-label="Período anterior">
+          <span class="nav-arrow-wrap">
+            <svg class="nav-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
-            <span class="nav-badge hidden" id="comp-badge">0</span>
-          </div>
-          <span class="nav-desktop-label">Compensações</span>
+          </span>
         </button>
-        <button class="nav-btn" data-tab="recurrences" role="tab" aria-selected="false" aria-label="Recorrências" title="Recorrências">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-          <span class="nav-desktop-label">Recorrências</span>
-        </button>
-        <button class="nav-btn" data-tab="settings" role="tab" aria-selected="false" aria-label="Ajustes" title="Ajustes">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span class="nav-desktop-label">Ajustes</span>
+
+        <button type="button" class="today-pill-btn" id="todayBtn">Hoje</button>
+
+        <button type="button" class="stepper-nav-btn" id="nextPeriodBtn" aria-label="Próximo período">
+          <span class="nav-arrow-wrap">
+            <svg class="nav-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </span>
         </button>
       </div>
-    </nav>
+    </header>
 
-    <main class="app-main" id="app-main">
-      <section id="view-agenda" class="view-section active" aria-label="Agenda"></section>
-      <section id="view-compensations" class="view-section hidden" aria-label="Compensações"></section>
-      <section id="view-recurrences" class="view-section hidden" aria-label="Recorrências"></section>
-      <section id="view-settings" class="view-section hidden" aria-label="Categorias e Ajustes"></section>
-    </main>
+    <main id="viewContainer" class="view-container"></main>
+
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button type="button" class="nav-item" id="navNewEventBtn">
+        <span class="nav-icon">+</span>
+        <span>Novo</span>
+      </button>
+      <button type="button" class="nav-item" id="navCategoriesBtn">
+        <span class="nav-icon">◈</span>
+        <span>Categorias</span>
+      </button>
+      <button type="button" class="nav-item" id="navCompensationsBtn">
+        <span class="nav-icon">⇄</span>
+        <span>Compensar</span>
+      </button>
+    </nav>
   </div>
 
-  <div class="modal-backdrop hidden" id="modal-backdrop" aria-hidden="true">
-    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="modal-handle" aria-hidden="true"></div>
-      <div class="modal-header">
-        <h2 id="modal-title" class="modal-title">Título</h2>
-        <button type="button" class="btn-icon" id="modal-close" aria-label="Fechar">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+  <!-- Modal Móvel de Dia / Turno -->
+  <div class="modal-backdrop" id="slotModalBackdrop" aria-hidden="true">
+    <div class="modal-sheet" id="slotModalSheet" role="dialog" aria-modal="true" aria-labelledby="slotModalTitle">
+      <div class="modal-drag-zone" id="slotModalDragZone" aria-label="Arrastar para fechar">
+        <span class="modal-handle-bar"></span>
       </div>
-      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="slotModalTitle">Detalhes</h2>
+          <p class="modal-subtitle" id="slotModalSubtitle"></p>
+        </div>
+        <button type="button" class="icon-close-btn" id="closeSlotModalBtn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body" id="slotModalBody"></div>
     </div>
   </div>
 
-  <div class="toast-stack-host" id="toast-container" aria-live="polite"></div>
+  <!-- Modal Móvel de Formulário / Ferramentas -->
+  <div class="modal-backdrop" id="toolModalBackdrop" aria-hidden="true">
+    <div class="modal-sheet" id="toolModalSheet" role="dialog" aria-modal="true" aria-labelledby="toolModalTitle">
+      <div class="modal-drag-zone" id="toolModalDragZone" aria-label="Arrastar para fechar">
+        <span class="modal-handle-bar"></span>
+      </div>
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="toolModalTitle">Ferramenta</h2>
+          <p class="modal-subtitle" id="toolModalSubtitle"></p>
+        </div>
+        <button type="button" class="icon-close-btn" id="closeToolModalBtn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body" id="toolModalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>
 </body>
