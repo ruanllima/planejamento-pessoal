@@ -78,9 +78,7 @@ export class AgendaView {
         <div class="agenda-controls-row">
           <div class="segmented-control date-nav-capsule" role="group" aria-label="Navegação de período">
             <button type="button" class="seg-btn seg-nav-arrow" id="nav-prev" aria-label="Período anterior">‹</button>
-            <span class="nav-capsule-divider" aria-hidden="true"></span>
             <button type="button" class="seg-btn seg-nav-today" id="nav-today">Hoje</button>
-            <span class="nav-capsule-divider" aria-hidden="true"></span>
             <button type="button" class="seg-btn seg-nav-arrow" id="nav-next" aria-label="Próximo período">›</button>
           </div>
 

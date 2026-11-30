@@ -19,6 +19,7 @@ export class ModalManager {
     };
 
     this.closeBtn.addEventListener('click', handleDismiss);
+    this._bindDragToDismiss(handleDismiss);
     this.backdrop.addEventListener('click', (e) => {
       if (e.target === this.backdrop) handleDismiss();
     });
@@ -37,6 +38,52 @@ export class ModalManager {
       }
     });
   }
+
+  _bindDragToDismiss(handleDismiss) {
+    const handle = this.backdrop.querySelector('.modal-handle');
+    const sheet = this.backdrop.querySelector('.modal-sheet');
+    if (!handle || !sheet) return;
+
+    const dismissDistance = 105;
+    let activePointerId = null;
+    let startY = 0;
+    let deltaY = 0;
+
+    const reset = (animate = true) => {
+      sheet.classList.remove('is-dragging');
+      if (animate) sheet.style.transform = '';
+      else sheet.style.removeProperty('transform');
+      activePointerId = null;
+      deltaY = 0;
+    };
+
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      if (this.backdrop.classList.contains('hidden')) return;
+      activePointerId = event.pointerId;
+      startY = event.clientY;
+      deltaY = 0;
+      sheet.classList.add('is-dragging');
+      handle.setPointerCapture?.(event.pointerId);
+    });
+
+    handle.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== activePointerId) return;
+      deltaY = Math.max(0, event.clientY - startY);
+      sheet.style.transform = `translate3d(0, ${deltaY}px, 0)`;
+    });
+
+    const finish = (event) => {
+      if (event.pointerId !== activePointerId) return;
+      const shouldDismiss = deltaY >= dismissDistance;
+      reset(true);
+      if (shouldDismiss) handleDismiss();
+    };
+
+    handle.addEventListener('pointerup', finish);
+    handle.addEventListener('pointercancel', finish);
+  }
+
 
   open(title, contentNodeOrHTML, { onDismiss = null } = {}) {
     this._onDismiss = onDismiss;

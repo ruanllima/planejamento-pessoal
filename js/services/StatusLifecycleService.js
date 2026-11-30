@@ -1,5 +1,12 @@
-import { EVENT_STATUS } from '../domain/entities.js';
-import { hasEventEnded, isEventInFuture } from '../domain/DateUtils.js';
+import { EVENT_STATUS, SHIFTS } from '../domain/entities.js';
+
+function hasShiftStarted(event, now) {
+  const shift = Object.values(SHIFTS).find((item) => item.id === event.shift);
+  const [year, month, day] = event.date.split('-').map(Number);
+  const [hour, minute] = (shift?.start || '06:00').split(':').map(Number);
+  const shiftStart = new Date(year, month - 1, day, hour, minute, 0, 0);
+  return shiftStart.getTime() <= now.getTime();
+}
 
 export class StatusLifecycleService {
   constructor(repository) {
@@ -11,25 +18,23 @@ export class StatusLifecycleService {
     const changed = [];
 
     for (const ev of events) {
-      if (isEventInFuture(ev, now)) {
-        if (ev.status === EVENT_STATUS.FAILED || ev.status === EVENT_STATUS.DONE) {
-          changed.push({
-            ...ev,
-            status: EVENT_STATUS.PENDING,
-            manual_status_override: false
-          });
+      const shiftStarted = hasShiftStarted(ev, now);
+
+      // Preserve statuses explicitly set by the user, including an early "Não fiz".
+      if (ev.manual_status_override) continue;
+
+      // Undo automatic completion if an event was moved into a future shift.
+      if (!shiftStarted) {
+        if (ev.status === EVENT_STATUS.DONE || ev.status === EVENT_STATUS.FAILED) {
+          changed.push({ ...ev, status: EVENT_STATUS.PENDING });
         }
         continue;
       }
 
-      if (ev.status !== EVENT_STATUS.PENDING) continue;
-      if (ev.manual_status_override) continue;
-
-      if (hasEventEnded(ev, now)) {
-        changed.push({
-          ...ev,
-          status: EVENT_STATUS.FAILED
-        });
+      // At the shift's start, planned activities are considered completed by default.
+      // A missed activity is only recorded through an explicit user action.
+      if (ev.status === EVENT_STATUS.PENDING || ev.status === EVENT_STATUS.FAILED) {
+        changed.push({ ...ev, status: EVENT_STATUS.DONE });
       }
     }
 
