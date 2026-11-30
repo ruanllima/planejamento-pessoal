@@ -751,12 +751,10 @@ export class AgendaView {
           : ''
       }
 
-      <label class="field-group" style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+      <label class="event-lock-toggle" for="ev-untouchable">
         <input type="checkbox" id="ev-untouchable" ${eventDraft.is_untouchable ? 'checked' : ''} />
-        <span>
-          <span class="field-label" style="display:block; margin:0;">Compromisso intocável</span>
-          <span style="font-size:0.72rem; color:var(--text-muted);">Não será substituído nem deslocado em compensações automáticas.</span>
-        </span>
+        <span class="event-lock-checkbox" aria-hidden="true"></span>
+        <span class="field-label">Bloquear trocas</span>
       </label>
 
       <div class="modal-footer-actions">

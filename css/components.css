@@ -196,13 +196,15 @@
 .date-nav-capsule .seg-nav-arrow {
   position: relative;
   isolation: isolate;
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  padding: 0;
+  box-sizing: border-box;
+  width: 40px;
+  min-width: 40px;
+  height: 30px;
+  padding: 6px 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 40px;
   font-size: 1rem;
   line-height: 1;
   transform: none;
@@ -212,19 +214,22 @@
   content: '';
   position: absolute;
   z-index: -1;
-  width: 26px;
-  height: 26px;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--lg-surface-elevated) 78%, white 22%);
   opacity: 0;
-  transform: scale(0.72);
+  transform: translate(-50%, -50%) scale(0.72);
   transition: opacity 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
 }
 
 .date-nav-capsule .seg-nav-arrow:active::before,
 .date-nav-capsule .seg-nav-arrow.is-pressed::before {
   opacity: 1;
-  transform: scale(1);
+  transform: translate(-50%, -50%) scale(1);
 }
 
 .date-nav-capsule .seg-nav-arrow:active,
@@ -1085,6 +1090,107 @@
   background-color: var(--accent-primary);
   color: var(--accent-primary-fg);
   border-color: var(--accent-primary);
+}
+
+/* Checkbox de bloqueio: discreto, acessível e alinhado aos controles do app. */
+.event-lock-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 5px 2px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.event-lock-toggle input[type='checkbox'] {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  opacity: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.event-lock-checkbox {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.event-lock-checkbox::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid var(--accent-primary-fg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0.65);
+  opacity: 0;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.event-lock-toggle input[type='checkbox']:checked + .event-lock-checkbox {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.event-lock-toggle input[type='checkbox']:checked + .event-lock-checkbox::after {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+
+.event-lock-toggle input[type='checkbox']:focus-visible + .event-lock-checkbox {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+.event-lock-toggle .field-label {
+  margin: 0;
+  display: inline-block;
+  color: var(--text-primary);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+#cat-days.checkbox-pills {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+#cat-days .pill-toggle {
+  min-width: 0;
+  width: 100%;
+  padding: 6px 3px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+@media (max-width: 360px) {
+  #cat-days.checkbox-pills {
+    gap: 3px;
+  }
+
+  #cat-days .pill-toggle {
+    padding-inline: 1px;
+    font-size: 0.68rem;
+  }
 }
 
 .priority-list {

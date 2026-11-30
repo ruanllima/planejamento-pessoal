@@ -496,7 +496,6 @@ export class SettingsView {
             return `<button type="button" class="pill-toggle ${active ? 'selected' : ''}" data-day="${day}" aria-pressed="${active}">${label}</button>`;
           }).join('')}
         </div>
-        <span style="font-size:0.72rem; color:var(--text-muted);">Essas restrições valem somente para compensações automáticas. Compromissos manuais podem ser criados em qualquer dia ou turno.</span>
       </div>
 
       <div class="modal-footer-actions">
