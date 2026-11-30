@@ -751,6 +751,14 @@ export class AgendaView {
           : ''
       }
 
+      <label class="field-group" style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+        <input type="checkbox" id="ev-untouchable" ${eventDraft.is_untouchable ? 'checked' : ''} />
+        <span>
+          <span class="field-label" style="display:block; margin:0;">Compromisso intocável</span>
+          <span style="font-size:0.72rem; color:var(--text-muted);">Não será substituído nem deslocado em compensações automáticas.</span>
+        </span>
+      </label>
+
       <div class="modal-footer-actions">
         <button type="submit" class="btn btn-primary" style="width:100%;">Salvar</button>
       </div>
@@ -806,12 +814,18 @@ export class AgendaView {
         start_time,
         end_time,
         status: isEdit ? eventDraft.status : EVENT_STATUS.PENDING,
-        manual_status_override: isEdit ? eventDraft.manual_status_override : false
+        manual_status_override: isEdit ? eventDraft.manual_status_override : false,
+        is_untouchable: form.querySelector('#ev-untouchable').checked
       });
 
       if (isEventInFuture(candidate)) {
         candidate.status = EVENT_STATUS.PENDING;
         candidate.manual_status_override = false;
+      }
+
+      if (displacedEvent?.is_untouchable) {
+        this.showToast('Esse compromisso é intocável e não pode ser substituído.');
+        return;
       }
 
       await this.repo.saveEvent(candidate);

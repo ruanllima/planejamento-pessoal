@@ -158,6 +158,7 @@ export class SettingsView {
     const catListEl = this.container.querySelector('#cat-list');
     for (const cat of categories) {
       const allowedStr = cat.allowed_shifts.map((s) => SHIFTS[s.toUpperCase()].label).join(', ');
+      const allowedDaysStr = (cat.allowed_days || [0, 1, 2, 3, 4, 5, 6]).map((d) => ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d]).join(', ');
       const relocatableStr = cat.is_relocatable ? 'Sim' : 'Não';
 
       const card = document.createElement('div');
@@ -170,12 +171,12 @@ export class SettingsView {
         </div>
         <div class="cat-struct-rows">
           <div class="cat-struct-row">
-            <span class="cat-struct-key">Meta semanal</span>
-            <span class="cat-struct-val">${cat.weekly_goal ? `${cat.weekly_goal} turnos` : 'Sem meta'}</span>
+            <span class="cat-struct-key">Turnos para realocação</span>
+            <span class="cat-struct-val">${allowedStr}</span>
           </div>
           <div class="cat-struct-row">
-            <span class="cat-struct-key">Turnos permitidos</span>
-            <span class="cat-struct-val">${allowedStr}</span>
+            <span class="cat-struct-key">Dias para realocação</span>
+            <span class="cat-struct-val">${allowedDaysStr}</span>
           </div>
           <div class="cat-struct-row">
             <span class="cat-struct-key">Realocação automática</span>
@@ -382,7 +383,6 @@ export class SettingsView {
       });
 
     const initialColor = sanitizeHexColor(draft.color, '#3B82F6').toUpperCase();
-    const initialGoal = draft.weekly_goal ? Number(draft.weekly_goal) : 0;
 
     const form = document.createElement('form');
     form.className = 'form-grid';
@@ -470,32 +470,12 @@ export class SettingsView {
         </div>
       </div>
 
-      <div class="form-grid form-grid-2">
-        <div class="field-group">
-          <label class="field-label" for="cat-goal">Meta Semanal de Turnos</label>
-          <div class="number-stepper">
-            <button type="button" class="stepper-btn" id="goal-dec" aria-label="Diminuir meta">−</button>
-            <input
-              class="stepper-input"
-              id="cat-goal"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              value="${initialGoal}"
-              aria-label="Meta semanal de turnos"
-            />
-            <button type="button" class="stepper-btn" id="goal-inc" aria-label="Aumentar meta">+</button>
-          </div>
-          <span style="font-size:0.72rem; color:var(--text-muted);">0 = sem meta semanal</span>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="cat-reloc">Realocável automaticamente</label>
-          <select class="input-control" id="cat-reloc">
-            <option value="true" ${draft.is_relocatable ? 'selected' : ''}>Sim</option>
-            <option value="false" ${!draft.is_relocatable ? 'selected' : ''}>Não</option>
-          </select>
-        </div>
+      <div class="field-group">
+        <label class="field-label" for="cat-reloc">Realocável automaticamente</label>
+        <select class="input-control" id="cat-reloc">
+          <option value="true" ${draft.is_relocatable ? 'selected' : ''}>Sim</option>
+          <option value="false" ${!draft.is_relocatable ? 'selected' : ''}>Não</option>
+        </select>
       </div>
 
       <div class="field-group">
@@ -507,6 +487,16 @@ export class SettingsView {
             return `<button type="button" class="pill-toggle ${active ? 'selected' : ''}" data-shift="${sId}">${s.label}</button>`;
           }).join('')}
         </div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Dias permitidos para realocação</span>
+        <div class="checkbox-pills" id="cat-days">
+          ${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((label, day) => {
+            const active = (draft.allowed_days || [0, 1, 2, 3, 4, 5, 6]).includes(day);
+            return `<button type="button" class="pill-toggle ${active ? 'selected' : ''}" data-day="${day}" aria-pressed="${active}">${label}</button>`;
+          }).join('')}
+        </div>
+        <span style="font-size:0.72rem; color:var(--text-muted);">Essas restrições valem somente para compensações automáticas. Compromissos manuais podem ser criados em qualquer dia ou turno.</span>
       </div>
 
       <div class="modal-footer-actions">
@@ -523,36 +513,11 @@ export class SettingsView {
 
     this._bindColorPicker(form, initialColor);
 
-    const goalInput = form.querySelector('#cat-goal');
-    const clampGoal = (n) => Math.max(0, Math.min(21, n));
-
-    goalInput.addEventListener('input', () => {
-      const digitsOnly = goalInput.value.replace(/[^0-9]/g, '');
-      if (digitsOnly === '') {
-        goalInput.value = '';
-        return;
-      }
-      goalInput.value = String(clampGoal(parseInt(digitsOnly, 10)));
-    });
-
-    goalInput.addEventListener('blur', () => {
-      if (goalInput.value.trim() === '') {
-        goalInput.value = '0';
-      }
-    });
-
-    form.querySelector('#goal-dec').addEventListener('click', () => {
-      const cur = parseInt(goalInput.value || '0', 10) || 0;
-      goalInput.value = String(clampGoal(cur - 1));
-    });
-
-    form.querySelector('#goal-inc').addEventListener('click', () => {
-      const cur = parseInt(goalInput.value || '0', 10) || 0;
-      goalInput.value = String(clampGoal(cur + 1));
-    });
-
-    form.querySelectorAll('#cat-shifts .pill-toggle').forEach((p) =>
-      p.addEventListener('click', () => p.classList.toggle('selected'))
+    form.querySelectorAll('#cat-shifts .pill-toggle, #cat-days .pill-toggle').forEach((p) =>
+      p.addEventListener('click', () => {
+        p.classList.toggle('selected');
+        p.setAttribute('aria-pressed', String(p.classList.contains('selected')));
+      })
     );
 
     form.addEventListener('submit', async (e) => {
@@ -560,23 +525,26 @@ export class SettingsView {
       const allowed_shifts = Array.from(form.querySelectorAll('#cat-shifts .selected')).map(
         (el) => el.dataset.shift
       );
+      const allowed_days = Array.from(form.querySelectorAll('#cat-days .selected')).map((el) => Number(el.dataset.day));
+      if (allowed_days.length === 0) {
+        this.showToast('Selecione ao menos 1 dia permitido para realocação.');
+        return;
+      }
       if (allowed_shifts.length === 0) {
         this.showToast('Selecione ao menos 1 turno permitido.');
         return;
       }
 
-      const rawGoal = parseInt(goalInput.value || '0', 10) || 0;
-      const weekly_goal = rawGoal > 0 ? rawGoal : null;
       const chosenColor = sanitizeHexColor(form.querySelector('#cat-color').value, '#3B82F6').toUpperCase();
 
       const saved = createCategory({
         ...draft,
         name: form.querySelector('#cat-name').value,
         color: chosenColor,
-        weekly_goal,
         is_relocatable: form.querySelector('#cat-reloc').value === 'true',
         in_global_list: isEdit ? Boolean(draft.in_global_list) : false,
-        allowed_shifts
+        allowed_shifts,
+        allowed_days
       });
 
       await this.repo.saveCategory(saved);

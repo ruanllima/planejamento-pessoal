@@ -183,16 +183,15 @@ export function validateCategoryInput(cat) {
   if (!cat.name || typeof cat.name !== 'string' || !cat.name.trim()) {
     errors.push('Nome da categoria é obrigatório.');
   }
-  if (cat.weekly_goal !== null && cat.weekly_goal !== undefined) {
-    const g = Number(cat.weekly_goal);
-    if (!Number.isInteger(g) || g < 0 || g > 21) {
-      errors.push('Meta semanal deve ser um inteiro entre 0 e 21.');
-    }
-  }
   if (!Array.isArray(cat.allowed_shifts) || cat.allowed_shifts.length === 0) {
     errors.push('Selecione ao menos um turno permitido.');
   } else if (cat.allowed_shifts.some((s) => !SHIFT_ORDER.includes(s))) {
     errors.push('Turno permitido inválido na categoria.');
+  }
+  if (cat.allowed_days !== undefined && (!Array.isArray(cat.allowed_days) || cat.allowed_days.length === 0)) {
+    errors.push('Selecione ao menos um dia permitido para realocação.');
+  } else if (Array.isArray(cat.allowed_days) && cat.allowed_days.some((day) => !Number.isInteger(Number(day)) || Number(day) < 0 || Number(day) > 6)) {
+    errors.push('Dia permitido inválido na categoria.');
   }
   return { valid: errors.length === 0, errors };
 }

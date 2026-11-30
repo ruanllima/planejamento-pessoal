@@ -11,10 +11,18 @@ const STORAGE_KEYS = {
   SETTINGS: 'chronos_settings_v1'
 };
 
+
+const DEFAULT_ALLOWED_DAYS = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
+
+function normalizeAllowedDays(value) {
+  if (!Array.isArray(value)) return [...DEFAULT_ALLOWED_DAYS];
+  const days = [...new Set(value.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))];
+  return days.length ? days : [...DEFAULT_ALLOWED_DAYS];
+}
+
 const DEFAULT_SETTINGS = {
   time_mode: 'shifts',
   theme: 'dark',
-  allow_next_week_spillover: true,
   seeded: true
 };
 
@@ -64,9 +72,11 @@ export class LocalStorageAdapter extends StorageRepository {
   async getCategories() {
     const raw = this._read(STORAGE_KEYS.CATEGORIES, []);
     return raw
-      .map((c, idx) => ({
+      .map((c, idx) => {
+        const normalized = {
         ...c,
         priority_order: Number.isFinite(Number(c.priority_order)) ? Number(c.priority_order) : idx,
+        allowed_days: normalizeAllowedDays(c.allowed_days),
         is_relocatable:
           typeof c.is_relocatable === 'boolean'
             ? c.is_relocatable
@@ -79,7 +89,10 @@ export class LocalStorageAdapter extends StorageRepository {
             : typeof c.is_sacrificeable === 'boolean'
               ? c.is_sacrificeable
               : false
-      }))
+        };
+        delete normalized.weekly_goal;
+        return normalized;
+      })
       .sort((a, b) => a.priority_order - b.priority_order);
   }
 
@@ -91,11 +104,13 @@ export class LocalStorageAdapter extends StorageRepository {
         priority_order: Number.isFinite(Number(category.priority_order))
           ? Number(category.priority_order)
           : list.length,
+        allowed_days: normalizeAllowedDays(category.allowed_days),
         is_relocatable: Boolean(category.is_relocatable),
         in_global_list: Boolean(category.in_global_list),
         updated_at: nowISO()
       };
       delete record.is_sacrificeable;
+      delete record.weekly_goal;
 
       const idx = list.findIndex((c) => c.id === record.id);
       if (idx >= 0) list[idx] = record;
@@ -111,11 +126,13 @@ export class LocalStorageAdapter extends StorageRepository {
         const rec = {
           ...c,
           priority_order: Number.isFinite(Number(c.priority_order)) ? Number(c.priority_order) : idx,
+          allowed_days: normalizeAllowedDays(c.allowed_days),
           is_relocatable: Boolean(c.is_relocatable),
           in_global_list: Boolean(c.in_global_list),
           updated_at: nowISO()
         };
         delete rec.is_sacrificeable;
+        delete rec.weekly_goal;
         return rec;
       });
       this._write(STORAGE_KEYS.CATEGORIES, normalized);

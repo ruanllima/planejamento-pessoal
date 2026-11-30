@@ -6,7 +6,7 @@ import {
   SHIFT_ORDER,
   SHIFTS
 } from '../domain/entities.js';
-import { addDays, formatDayShort, getCurrentShiftId, getWeekDates, isEventInFuture, toDateStr } from '../domain/DateUtils.js';
+import { addDays, formatDayShort, getCurrentShiftId, isEventInFuture, parseDateStr, toDateStr } from '../domain/DateUtils.js';
 
 const MAX_CASCADE_DEPTH = 1;
 const MAX_PLANS_EVALUATED = 64;
@@ -16,57 +16,20 @@ export class CompensationEngine {
     this.repo = repository;
   }
 
-  async getWeeklyQuotas(anchorDateStr) {
-    const categories = await this.repo.getCategories();
-    const events = await this.repo.getEvents();
-    const weekDates = new Set(getWeekDates(anchorDateStr));
-
-    return categories
-      .filter((cat) => cat.weekly_goal !== null && Number(cat.weekly_goal) > 0)
-      .map((cat) => {
-        const goal = Number(cat.weekly_goal);
-        const catEvents = events.filter(
-          (e) => e.category_id === cat.id && weekDates.has(e.date)
-        );
-        const completed = catEvents.filter((e) => e.status === EVENT_STATUS.DONE).length;
-        const scheduled = catEvents.filter((e) => e.status !== EVENT_STATUS.FAILED).length;
-        const failed = catEvents.filter((e) => e.status === EVENT_STATUS.FAILED).length;
-
-        return {
-          category: cat,
-          completed,
-          scheduled,
-          failed,
-          goal,
-          deficit: Math.max(0, goal - scheduled)
-        };
-      });
-  }
-
-  _buildCandidateSlots(referenceDateStr, referenceShiftId, allowNextWeek, now = new Date()) {
+  _buildCandidateSlots(referenceDateStr, referenceShiftId, now = new Date()) {
     const todayStr = toDateStr(now);
     const currentShiftIdx = SHIFT_ORDER.indexOf(getCurrentShiftId(now));
-
-    const weekDates = getWeekDates(referenceDateStr);
-    const horizonDates = [...weekDates];
-    if (allowNextWeek) {
-      const nextWeekStart = addDays(weekDates[6], 1);
-      horizonDates.push(...getWeekDates(nextWeekStart));
-    }
-
+    const [year, month] = referenceDateStr.split('-').map(Number);
+    const monthEnd = toDateStr(new Date(year, month, 0, 12, 0, 0, 0));
     const slots = [];
-    for (const dateStr of horizonDates) {
+
+    for (let dateStr = referenceDateStr; dateStr <= monthEnd; dateStr = addDays(dateStr, 1)) {
       for (const shiftId of SHIFT_ORDER) {
         const shiftIdx = SHIFT_ORDER.indexOf(shiftId);
-
-        if (dateStr < referenceDateStr) continue;
-        if (dateStr === referenceDateStr && shiftIdx <= SHIFT_ORDER.indexOf(referenceShiftId)) {
-          continue;
-        }
+        if (dateStr === referenceDateStr && shiftIdx <= SHIFT_ORDER.indexOf(referenceShiftId)) continue;
         if (dateStr < todayStr) continue;
         if (dateStr === todayStr && shiftIdx <= currentShiftIdx) continue;
-
-        slots.push({ date: dateStr, shift: shiftId });
+        slots.push({ date: dateStr, shift: shiftId, weekday: parseDateStr(dateStr).getDay() });
       }
     }
     return slots;
@@ -89,7 +52,7 @@ export class CompensationEngine {
     return targets;
   }
 
-  async findBestPlans(sourceEvent, orderedCategories, allEvents, allowNextWeek = true, now = new Date()) {
+  async findBestPlans(sourceEvent, orderedCategories, allEvents, now = new Date()) {
     const sourceCat = orderedCategories.find((c) => c.id === sourceEvent.category_id);
     if (!sourceCat || !sourceCat.is_relocatable) {
       return [];
@@ -98,7 +61,6 @@ export class CompensationEngine {
     const candidateSlots = this._buildCandidateSlots(
       sourceEvent.date,
       sourceEvent.shift,
-      allowNextWeek,
       now
     );
 
@@ -124,6 +86,7 @@ export class CompensationEngine {
         const slotKey = `${slot.date}::${slot.shift}`;
         if (visitedSlots.has(slotKey)) continue;
         if (!sourceCat.allowed_shifts.includes(slot.shift)) continue;
+        if (!(sourceCat.allowed_days || [0, 1, 2, 3, 4, 5, 6]).includes(slot.weekday)) continue;
 
         const occupant = eventBySlot.get(slotKey);
 
@@ -141,7 +104,7 @@ export class CompensationEngine {
           }
         } else if (target.type === 'category' && occupant) {
           if (occupant.category_id !== target.category.id) continue;
-          if (occupant.category_id === sourceCat.id) continue;
+          if (occupant.category_id === sourceCat.id || occupant.is_untouchable) continue;
 
           const occupantCat = target.category;
 
@@ -154,6 +117,7 @@ export class CompensationEngine {
                 const secKey = `${secSlot.date}::${secSlot.shift}`;
                 if (secKey === slotKey || visitedSlots.has(secKey)) continue;
                 if (!occupantCat.allowed_shifts.includes(secSlot.shift)) continue;
+                if (!(occupantCat.allowed_days || [0, 1, 2, 3, 4, 5, 6]).includes(secSlot.weekday)) continue;
 
                 const secOccupant = eventBySlot.get(secKey);
 
@@ -173,6 +137,7 @@ export class CompensationEngine {
                   subTarget.type === 'category' &&
                   secOccupant &&
                   secOccupant.category_id === subTarget.category.id &&
+                  !secOccupant.is_untouchable &&
                   secOccupant.category_id !== occupantCat.id &&
                   secOccupant.category_id !== sourceCat.id &&
                   secOccupant.id !== occupant.id
@@ -226,6 +191,10 @@ export class CompensationEngine {
     const orderedCategories = await this.repo.getCategories();
     const displacedCat = orderedCategories.find((c) => c.id === displacedEvent.category_id);
 
+    if (displacedEvent.is_untouchable) {
+      return { compensated: false, reason: 'Compromisso intocável não pode ser deslocado automaticamente.' };
+    }
+
     if (!displacedCat || !displacedCat.is_relocatable) {
       return { compensated: false, reason: 'Categoria deslocada não é realocável automaticamente.' };
     }
@@ -238,14 +207,12 @@ export class CompensationEngine {
       return { compensated: false, log: activeLog, idempotent: true };
     }
 
-    const settings = await this.repo.getSettings();
     const allEvents = await this.repo.getEvents();
 
     const plans = await this.findBestPlans(
       displacedEvent,
       orderedCategories,
-      allEvents,
-      settings.allow_next_week_spillover
+      allEvents
     );
 
     const reasonPrefix = `"${replacingEvent.title}" ocupou ${formatDayShort(displacedEvent.date)} (${SHIFTS[displacedEvent.shift.toUpperCase()].label}) e deslocou "${displacedEvent.title}".`;
@@ -254,7 +221,7 @@ export class CompensationEngine {
       const log = createCompensationLog({
         failed_event_id: displacedEvent.id,
         failed_category_id: displacedCat.id,
-        reason_human: `${reasonPrefix} Sem slot compatível disponível na janela configurada (déficit registrado).`,
+        reason_human: `${reasonPrefix} Sem slot compatível disponível até o fim do mês (déficit registrado).`,
         snapshot_before: [displacedEvent],
         status: 'pending_review'
       });
@@ -315,7 +282,6 @@ export class CompensationEngine {
     }
 
     const orderedCategories = await this.repo.getCategories();
-    const settings = await this.repo.getSettings();
     const failedCat = orderedCategories.find((c) => c.id === targetEvent.category_id);
 
     const updatedFailedEvent = {
@@ -341,15 +307,14 @@ export class CompensationEngine {
     const plans = await this.findBestPlans(
       updatedFailedEvent,
       orderedCategories,
-      refreshedEvents,
-      settings.allow_next_week_spillover
+      refreshedEvents
     );
 
     if (plans.length === 0) {
       const log = createCompensationLog({
         failed_event_id: updatedFailedEvent.id,
         failed_category_id: failedCat.id,
-        reason_human: `Falha registrada em "${updatedFailedEvent.title}" (${formatDayShort(updatedFailedEvent.date)}), sem turno compatível disponível (déficit explícito).`,
+        reason_human: `Falha registrada em "${updatedFailedEvent.title}" (${formatDayShort(updatedFailedEvent.date)}), sem turno compatível disponível até o fim do mês (déficit explícito).`,
         snapshot_before: [targetEvent],
         status: 'pending_review'
       });
@@ -576,13 +541,10 @@ export class CompensationEngine {
     if (!failedEvent) return [];
 
     const orderedCategories = await this.repo.getCategories();
-    const settings = await this.repo.getSettings();
-
     return this.findBestPlans(
       failedEvent,
       orderedCategories,
-      allEvents,
-      settings.allow_next_week_spillover
+      allEvents
     );
   }
 

@@ -12,10 +12,7 @@ export class CompensationsView {
   }
 
   async render(anchorDate) {
-    const [quotas, logs] = await Promise.all([
-      this.engine.getWeeklyQuotas(anchorDate),
-      this.repo.getCompensationLogs()
-    ]);
+    const logs = await this.repo.getCompensationLogs();
 
     const activeLogs = logs.filter((l) => l.status !== 'reverted');
     const hasPendingLogs = activeLogs.some((l) => l.status === 'pending_review');
@@ -26,37 +23,6 @@ export class CompensationsView {
           <h1 class="view-title">Compensações e Ajustes</h1>
         </div>
       </header>
-
-      <h2 class="field-label" style="margin-bottom:10px;">Saldo Semanal de Turnos</h2>
-      ${
-        quotas.length > 0
-          ? `<div class="quota-grid">
-              ${quotas
-                .map((q) => {
-                  const pct = Math.min(100, Math.round((q.scheduled / q.goal) * 100));
-                  const goalLabel = `${q.scheduled}/${q.goal} turnos`;
-                  return `
-                    <div class="quota-card">
-                      <div class="quota-header">
-                        <span style="color:${q.category.color};">${this._escape(q.category.name)}</span>
-                        <span>${goalLabel}</span>
-                      </div>
-                      <div class="quota-bar-track">
-                        <div class="quota-bar-fill" style="width:${pct}%; background-color:${q.category.color};"></div>
-                      </div>
-                      <div style="font-size:0.72rem; color:var(--text-secondary); display:flex; justify-content:space-between;">
-                        <span>Concluídos: ${q.completed}</span>
-                        <span>Falhas: ${q.failed}</span>
-                      </div>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>`
-          : `<div class="panel-card" style="color:var(--text-secondary); font-size:0.84rem; margin-bottom:24px;">
-              Nenhuma categoria possui meta semanal definida no momento. Configure uma meta em Ajustes para acompanhá-la aqui.
-            </div>`
-      }
 
       <h2 class="field-label" style="margin-bottom:10px;">Fila de Revisão e Histórico (${activeLogs.length})</h2>
       <div class="log-list" id="comp-log-list"></div>
