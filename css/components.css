@@ -98,12 +98,40 @@
   color: var(--text-muted);
 }
 
+/*
+ * Linha de controles: cápsula de navegação (esquerda) + seletor de modo (direita),
+ * sempre na mesma linha e com a MESMA altura. A altura é derivada de dois tokens
+ * (altura do botão + respiro interno), então as duas cápsulas não divergem mais.
+ */
 .agenda-controls-row {
+  --cap-pad: 3px;
+  --cap-btn-h: 30px;
+  --cap-h: calc(var(--cap-btn-h) + (var(--cap-pad) * 2) + 2px); /* +2px = bordas */
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.agenda-controls-row .segmented-control {
+  flex: 0 0 auto;
+  height: var(--cap-h);
+  padding: var(--cap-pad);
+}
+
+.agenda-controls-row .view-mode-slider {
+  margin-left: auto;
+}
+
+.agenda-controls-row .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--cap-btn-h);
+  padding-block: 0;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .segmented-control {
@@ -197,17 +225,23 @@
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
-  width: 40px;
-  min-width: 40px;
-  height: 30px;
-  padding: 6px 10px;
+  width: 34px;
+  min-width: 34px;
+  height: var(--cap-btn-h, 30px);
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 40px;
-  font-size: 1rem;
+  flex: 0 0 34px;
   line-height: 1;
   transform: none;
+}
+
+/* Chevron em SVG: centro geométrico exato, sem depender das métricas da fonte */
+.date-nav-capsule .seg-nav-icon {
+  display: block;
+  flex: none;
+  pointer-events: none;
 }
 
 .date-nav-capsule .seg-nav-arrow::before {
@@ -241,7 +275,7 @@
 }
 
 .date-nav-capsule .seg-nav-today {
-  padding: 6px 13px;
+  padding-inline: 13px;
   color: var(--text-primary);
 }
 
@@ -255,6 +289,31 @@
   color: var(--text-primary);
   box-shadow: none;
   transform: scale(0.97);
+}
+
+/* Telas estreitas: encolhe só o respiro interno para as duas cápsulas caberem na mesma linha */
+@media (max-width: 389px) {
+  .agenda-controls-row {
+    gap: 6px;
+  }
+
+  .agenda-controls-row .seg-btn {
+    padding-inline: 10px;
+  }
+
+  .agenda-controls-row .view-mode-slider .seg-btn {
+    min-width: 54px;
+  }
+
+  .date-nav-capsule .seg-nav-arrow {
+    width: 30px;
+    min-width: 30px;
+    flex-basis: 30px;
+  }
+
+  .date-nav-capsule .seg-nav-today {
+    padding-inline: 10px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
