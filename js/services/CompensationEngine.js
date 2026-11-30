@@ -276,25 +276,7 @@ export class CompensationEngine {
     if (!targetEvent) throw new Error('Evento não encontrado.');
 
     if (isEventInFuture(targetEvent)) {
-      if (targetEvent.status !== EVENT_STATUS.PENDING || targetEvent.manual_status_override) {
-        await this.repo.saveEvent({
-          ...targetEvent,
-          status: EVENT_STATUS.PENDING,
-          manual_status_override: false
-        });
-      }
       return { state: 'blocked_future', compensated: false };
-    }
-
-    // Ciclo de estados coerente para eventos já iniciados/passados:
-    // pendente -> realizado -> nao_realizado -> realizado
-    if (targetEvent.status === EVENT_STATUS.PENDING) {
-      await this.repo.saveEvent({
-        ...targetEvent,
-        status: EVENT_STATUS.DONE,
-        manual_status_override: true
-      });
-      return { state: 'done', compensated: false };
     }
 
     if (targetEvent.status === EVENT_STATUS.FAILED) {
@@ -304,7 +286,7 @@ export class CompensationEngine {
       );
 
       if (activeLog) {
-        await this.rollbackCompensation(activeLog.id, { forceOverwrite: true });
+        await this.rollbackCompensation(activeLog.id);
       }
 
       const freshEvents = await this.repo.getEvents();

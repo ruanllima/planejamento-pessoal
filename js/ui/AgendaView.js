@@ -30,17 +30,20 @@ export class AgendaView {
     this.showToast = showToast;
 
     this.viewMode = 'week';
-    this._previousViewMode = 'week';
     this.lastNonMonthMode = 'week';
-    this._animatePillPending = false;
+    this._pendingSlideDir = null;
     this.anchorDate = toDateStr(new Date());
     this._scrollToTodayPending = false;
   }
 
   setViewMode(nextMode, { animate = true } = {}) {
     if (nextMode === this.viewMode) return;
-    this._previousViewMode = this.viewMode;
-    this._animatePillPending = Boolean(animate);
+    const order = { day: 0, week: 1, month: 2 };
+    if (animate && order[nextMode] !== undefined && order[this.viewMode] !== undefined) {
+      this._pendingSlideDir = order[nextMode] > order[this.viewMode] ? 'left' : 'right';
+    } else {
+      this._pendingSlideDir = null;
+    }
     this.viewMode = nextMode;
     if (nextMode !== 'month') {
       this.lastNonMonthMode = nextMode;
@@ -82,12 +85,9 @@ export class AgendaView {
             <button type="button" class="seg-btn seg-nav-arrow" id="nav-next" aria-label="Próximo período">›</button>
           </div>
 
-          <div class="segmented-control view-mode-segmented ${this._animatePillPending ? '' : 'no-animate'}" id="view-mode-segmented" role="group" aria-label="Modo de visualização">
-            <span class="seg-slider-pill" aria-hidden="true"></span>
+          <div class="segmented-control" role="group" aria-label="Modo de visualização">
             <button type="button" class="seg-btn ${this.viewMode === 'day' ? 'active' : ''}" data-mode="day">Dia</button>
-            <span class="seg-divider" data-div="day-week" aria-hidden="true"></span>
             <button type="button" class="seg-btn ${this.viewMode === 'week' ? 'active' : ''}" data-mode="week">Semana</button>
-            <span class="seg-divider" data-div="week-month" aria-hidden="true"></span>
             <button type="button" class="seg-btn ${this.viewMode === 'month' ? 'active' : ''}" data-mode="month">Mês</button>
           </div>
         </div>
@@ -96,11 +96,19 @@ export class AgendaView {
       <div id="agenda-content"></div>
     `;
 
-    this._syncViewModeSlider();
     this._bindHeaderEvents();
 
     const contentEl = this.container.querySelector('#agenda-content');
-
+    if (this._pendingSlideDir) {
+      const dirClass = this._pendingSlideDir === 'left' ? 'slide-enter-left' : 'slide-enter-right';
+      this._pendingSlideDir = null;
+      contentEl.classList.add(dirClass);
+      contentEl.addEventListener(
+        'animationend',
+        () => contentEl.classList.remove(dirClass),
+        { once: true }
+      );
+    }
     if (this.viewMode === 'day') {
       this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
     } else if (this.viewMode === 'week') {
@@ -117,48 +125,6 @@ export class AgendaView {
     } else {
       this._renderMonthView(contentEl, events, categories, catMap, settings, todayStr);
     }
-  }
-
-  _syncViewModeSlider() {
-    const segGroup = this.container.querySelector('#view-mode-segmented');
-    if (!segGroup) return;
-
-    const pill = segGroup.querySelector('.seg-slider-pill');
-    const buttons = Array.from(segGroup.querySelectorAll('.seg-btn[data-mode]'));
-    const divDayWeek = segGroup.querySelector('[data-div="day-week"]');
-    const divWeekMonth = segGroup.querySelector('[data-div="week-month"]');
-
-    if (divDayWeek) {
-      divDayWeek.classList.toggle('is-hidden', this.viewMode === 'day' || this.viewMode === 'week');
-    }
-    if (divWeekMonth) {
-      divWeekMonth.classList.toggle('is-hidden', this.viewMode === 'week' || this.viewMode === 'month');
-    }
-
-    const positionPillForMode = (mode) => {
-      const btn = buttons.find((b) => b.dataset.mode === mode) || buttons[0];
-      if (!btn || !pill) return;
-      const offsetX = btn.offsetLeft - 3;
-      pill.style.width = `${btn.offsetWidth}px`;
-      pill.style.transform = `translate3d(${offsetX}px, 0, 0)`;
-    };
-
-    const shouldAnimate = this._animatePillPending;
-    this._animatePillPending = false;
-
-    if (shouldAnimate && this._previousViewMode && this._previousViewMode !== this.viewMode) {
-      segGroup.classList.add('no-animate');
-      positionPillForMode(this._previousViewMode);
-      void segGroup.offsetWidth;
-      segGroup.classList.remove('no-animate');
-      requestAnimationFrame(() => {
-        positionPillForMode(this.viewMode);
-      });
-    } else {
-      positionPillForMode(this.viewMode);
-    }
-
-    this._previousViewMode = this.viewMode;
   }
 
   _getFixedMonthYearTitle() {
@@ -331,7 +297,7 @@ export class AgendaView {
     container.appendChild(list);
   }
 
-  _renderMonthView(container, events, categories, catMap, settings, todayStr) {
+ _renderMonthView(container, events, categories, catMap, settings, todayStr) {
     const d = parseDateStr(this.anchorDate);
     const cells = getMonthGridDates(d.getFullYear(), d.getMonth());
 
@@ -445,13 +411,8 @@ export class AgendaView {
       `;
 
       btn.addEventListener('click', async () => {
-        const [cats, latestEvents, latestSettings] = await Promise.all([
-          this.repo.getCategories(),
-          this.repo.getEvents(),
-          this.repo.getSettings()
-        ]);
-        const freshDayEvents = latestEvents.filter((e) => e.date === cell.dateStr);
-        this._openDayQuickSheet(cell.dateStr, freshDayEvents, cats, latestSettings);
+        const cats = await this.repo.getCategories();
+        this._openDayQuickSheet(cell.dateStr, dayEvents, cats, settings);
       });
 
       grid.appendChild(btn);
@@ -460,13 +421,9 @@ export class AgendaView {
     wrapper.querySelectorAll('.month-summary-row').forEach((row) => {
       row.addEventListener('click', async () => {
         const dateStr = row.dataset.date;
-        const [cats, latestEvents, latestSettings] = await Promise.all([
-          this.repo.getCategories(),
-          this.repo.getEvents(),
-          this.repo.getSettings()
-        ]);
-        const freshDayEvents = latestEvents.filter((e) => e.date === dateStr);
-        this._openDayQuickSheet(dateStr, freshDayEvents, cats, latestSettings);
+        const dayEvents = events.filter((e) => e.date === dateStr);
+        const cats = await this.repo.getCategories();
+        this._openDayQuickSheet(dateStr, dayEvents, cats, settings);
       });
     });
 
@@ -513,10 +470,10 @@ export class AgendaView {
       </div>
       <div class="event-icon-actions">
         ${newBadgeHtml}
-        <button type="button" class="icon-action-btn btn-edit" aria-label="Editar" title="Editar compromisso">
+        <button type="button" class="icon-action-btn btn-edit" aria-label="Editar">
           ${ICONS.edit}
         </button>
-        <button type="button" class="icon-action-btn btn-delete" aria-label="Excluir" title="Excluir compromisso">
+        <button type="button" class="icon-action-btn btn-delete" aria-label="Excluir">
           ${ICONS.trash}
         </button>
       </div>
@@ -659,8 +616,8 @@ export class AgendaView {
             </div>
             <div class="event-icon-actions">
               ${newBadgeHtml}
-              <button type="button" class="icon-action-btn btn-edit-quick" aria-label="Editar" title="Editar compromisso">${ICONS.edit}</button>
-              <button type="button" class="icon-action-btn btn-delete btn-del-quick" aria-label="Excluir" title="Excluir compromisso">${ICONS.trash}</button>
+              <button type="button" class="icon-action-btn btn-edit-quick" aria-label="Editar">${ICONS.edit}</button>
+              <button type="button" class="icon-action-btn btn-delete btn-del-quick" aria-label="Excluir">${ICONS.trash}</button>
             </div>
           </div>
         `;

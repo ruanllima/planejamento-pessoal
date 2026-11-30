@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="./css/components.css" />
 </head>
 <body>
-  <!-- Filtro óptico SVG de refração líquida para camadas flutuantes (Liquid Glass) -->
+    <!-- Filtro óptico SVG de refração líquida para camadas flutuantes (Liquid Glass) -->
   <svg width="0" height="0" style="position:fixed;pointer-events:none;opacity:0" aria-hidden="true">
     <defs>
       <filter id="ritm-liquid-refraction" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
@@ -53,11 +53,9 @@
         </button>
         <button class="nav-btn" data-tab="compensations" role="tab" aria-selected="false" aria-label="Compensações" title="Compensações">
           <div class="nav-icon-wrap">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M16 3l4 4-4 4"/>
-              <path d="M20 7H8a4 4 0 0 0-4 4v1"/>
-              <path d="M8 21l-4-4 4-4"/>
-              <path d="M4 17h12a4 4 0 0 0 4-4v-1"/>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M13 3.2c0-.95 1.12-1.45 1.83-.82l5.72 5.05a1.1 1.1 0 0 1 0 1.64l-5.72 5.05c-.71.63-1.83.13-1.83-.82v-2.45c-4.25.05-7.45 1.38-9.55 4.02-.48.6-1.45.18-1.35-.58C2.95 8.15 7.12 5.75 13 5.55V3.2Z"/>
+              <path d="M11 20.8c0 .95-1.12 1.45-1.83.82l-5.72-5.05a1.1 1.1 0 0 1 0-1.64l5.72-5.05c.71-.63 1.83-.13 1.83.82v2.45c4.25-.05 7.45-1.38 9.55-4.02.48-.6 1.45-.18 1.35.58-.85 6.14-5.02 8.54-10.9 8.74v2.35Z"/>
             </svg>
             <span class="nav-badge hidden" id="comp-badge">0</span>
           </div>
@@ -84,9 +82,7 @@
 
   <div class="modal-backdrop hidden" id="modal-backdrop" aria-hidden="true">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="modal-handle-zone" id="modal-handle-zone" aria-hidden="true">
-        <div class="modal-handle"></div>
-      </div>
+      <div class="modal-handle" aria-hidden="true"></div>
       <div class="modal-header">
         <h2 id="modal-title" class="modal-title">Título</h2>
         <button type="button" class="btn-icon" id="modal-close" aria-label="Fechar">
