@@ -34,8 +34,10 @@ export class AgendaView {
     this._prevViewModeForPill = null;
     this.anchorDate = toDateStr(new Date());
     this._scrollToTodayPending = false;
+    this._pendingSwipeEnterDir = 0;
 
     window.addEventListener('resize', () => this._positionViewModePill(), { passive: true });
+    this._bindContentSwipe();
   }
 
   setViewMode(nextMode, { animate = true } = {}) {
@@ -106,6 +108,18 @@ export class AgendaView {
     this._bindHeaderEvents();
 
     const contentEl = this.container.querySelector('#agenda-content');
+    if (this._pendingSwipeEnterDir !== 0 && contentEl) {
+      const enterOffset = this._pendingSwipeEnterDir * 20;
+      this._pendingSwipeEnterDir = 0;
+      contentEl.style.opacity = '0.72';
+      contentEl.style.transform = `translate3d(${enterOffset}px, 0, 0)`;
+      requestAnimationFrame(() => {
+        contentEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
+        contentEl.style.transform = 'translate3d(0, 0, 0)';
+        contentEl.style.opacity = '1';
+      });
+    }
+
     if (this.viewMode === 'day') {
       this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
     } else if (this.viewMode === 'week') {
@@ -152,7 +166,7 @@ export class AgendaView {
       return `
         <div class="header-coadjuvant-group" aria-live="polite">
           <span class="header-coadjuvant-card ${startIsToday ? 'is-today' : ''}">${getWeekdayLabel(startStr)} ${formatDayMonth(startStr)}</span>
-          <span class="header-coadjuvant-sep">a</span>
+          <span class="header-coadjuvant-sep" aria-hidden="true">a</span>
           <span class="header-coadjuvant-card ${endIsToday ? 'is-today' : ''}">${getWeekdayLabel(endStr)} ${formatDayMonth(endStr)}</span>
         </div>
       `;
@@ -224,27 +238,107 @@ export class AgendaView {
 
     this.container.querySelector('#nav-prev').addEventListener('click', () => {
       this._flashCapsuleButton('nav-prev');
-      if (this.viewMode === 'day') this.anchorDate = addDays(this.anchorDate, -1);
-      else if (this.viewMode === 'week') this.anchorDate = addDays(this.anchorDate, -7);
-      else {
-        const d = parseDateStr(this.anchorDate);
-        d.setMonth(d.getMonth() - 1);
-        this.anchorDate = toDateStr(d);
-      }
-      this.render();
+      this._navigatePeriod(-1);
     });
 
     this.container.querySelector('#nav-next').addEventListener('click', () => {
       this._flashCapsuleButton('nav-next');
-      if (this.viewMode === 'day') this.anchorDate = addDays(this.anchorDate, 1);
-      else if (this.viewMode === 'week') this.anchorDate = addDays(this.anchorDate, 7);
-      else {
-        const d = parseDateStr(this.anchorDate);
-        d.setMonth(d.getMonth() + 1);
-        this.anchorDate = toDateStr(d);
-      }
-      this.render();
+      this._navigatePeriod(1);
     });
+  }
+
+  _navigatePeriod(direction) {
+    if (this.viewMode === 'day') {
+      this.anchorDate = addDays(this.anchorDate, direction);
+    } else if (this.viewMode === 'week') {
+      this.anchorDate = addDays(this.anchorDate, direction * 7);
+    } else {
+      const d = parseDateStr(this.anchorDate);
+      d.setMonth(d.getMonth() + direction);
+      this.anchorDate = toDateStr(d);
+    }
+    this.render();
+  }
+
+  _bindContentSwipe() {
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let lastDx = 0;
+    let lockedAxis = null;
+    let activeContent = null;
+
+    const resetSwipeVisual = (el) => {
+      if (!el) return;
+      el.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+      el.style.transform = 'translate3d(0, 0, 0)';
+    };
+
+    this.container.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      const contentEl = e.target.closest('#agenda-content');
+      if (!contentEl) return;
+      if (e.target.closest('input, textarea, select')) return;
+
+      const touch = e.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      startTime = Date.now();
+      lastDx = 0;
+      lockedAxis = null;
+      activeContent = contentEl;
+    }, { passive: true });
+
+    this.container.addEventListener('touchmove', (e) => {
+      if (!activeContent || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      lastDx = dx;
+
+      if (lockedAxis === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        lockedAxis = Math.abs(dy) >= Math.abs(dx) * 0.85 ? 'y' : 'x';
+      }
+
+      if (lockedAxis === 'x') {
+        const clamped = Math.max(-36, Math.min(36, dx * 0.24));
+        activeContent.style.transition = 'none';
+        activeContent.style.transform = `translate3d(${clamped}px, 0, 0)`;
+      }
+    }, { passive: true });
+
+    const finishSwipe = () => {
+      if (!activeContent) return;
+      const el = activeContent;
+      const axis = lockedAxis;
+      const dx = lastDx;
+      const elapsed = Date.now() - startTime;
+      activeContent = null;
+      lockedAxis = null;
+      lastDx = 0;
+
+      if (axis !== 'x') return;
+
+      const passed = Math.abs(dx) >= 52 || (Math.abs(dx) >= 32 && elapsed < 260);
+      if (passed) {
+        const direction = dx < 0 ? 1 : -1;
+        this._pendingSwipeEnterDir = direction;
+        this._navigatePeriod(direction);
+      } else {
+        resetSwipeVisual(el);
+      }
+    };
+
+    this.container.addEventListener('touchend', finishSwipe, { passive: true });
+    this.container.addEventListener('touchcancel', () => {
+      if (activeContent) {
+        resetSwipeVisual(activeContent);
+      }
+      activeContent = null;
+      lockedAxis = null;
+      lastDx = 0;
+    }, { passive: true });
   }
 
   _renderWeekView(container, weekDates, events, catMap, settings, todayStr) {

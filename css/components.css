@@ -53,7 +53,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 .agenda-month-year {
@@ -64,38 +64,55 @@
   line-height: 1.2;
 }
 
-/* Cards coadjuvantes ao lado de Mês Ano (apenas em Dia e Semana) */
+/* Badge coadjuvante unificada ao lado de Mês Ano (apenas em Dia e Semana) */
 .header-coadjuvant-group {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
+  height: 24px;
+  margin-left: 4px;
+  background-color: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: hidden;
 }
 
 .header-coadjuvant-card {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background-color: #FFFFFF;
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  height: 100%;
+  padding: 0 9px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #000000;
-  line-height: 1.35;
+  color: #0F172A;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.header-coadjuvant-card + .header-coadjuvant-card {
+  border-left: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 .header-coadjuvant-card.is-today {
-  background-color: #FFFFFF;
-  color: #000000;
-  border-color: rgba(0, 0, 0, 0.12);
+  color: #0F172A;
 }
 
 .header-coadjuvant-sep {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 6px;
   font-size: 0.68rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: #64748B;
+  background: rgba(15, 23, 42, 0.035);
+  border-left: 1px solid rgba(15, 23, 42, 0.10);
+  border-right: 1px solid rgba(15, 23, 42, 0.10);
+  line-height: 1;
 }
 
 /* Linha de controles: < Hoje > à esquerda, Dia/Semana/Mês à direita, mesma altura (--ctl-h). */
@@ -158,7 +175,7 @@
 }
 
 .date-nav-capsule {
-  gap: 2px;
+  gap: 4px;
   isolation: isolate;
 }
 
@@ -166,6 +183,13 @@
   position: relative;
   isolation: isolate;
   background-color: transparent;
+}
+
+.date-nav-capsule .seg-btn::after {
+  content: '';
+  position: absolute;
+  inset: -5px -1px;
+  border-radius: var(--radius-full);
 }
 
 .date-nav-capsule .seg-btn::before {
@@ -192,12 +216,16 @@
 }
 
 .seg-nav-arrow {
-  width: 27px;
+  width: 31px;
   padding: 0;
 }
 
 .seg-nav-today {
-  padding: 0 12px;
+  padding: 0 14px;
+}
+
+#agenda-content {
+  touch-action: pan-y;
 }
 
 /* Seletor deslizante de modo (Dia / Semana / Mês) — a pílula desliza, a página não */
