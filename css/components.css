@@ -98,15 +98,9 @@
   color: var(--text-muted);
 }
 
-/*
- * Linha de controles: cápsula de navegação (esquerda) + seletor de modo (direita),
- * sempre na mesma linha e com a MESMA altura. A altura é derivada de dois tokens
- * (altura do botão + respiro interno), então as duas cápsulas não divergem mais.
- */
+/* Linha de controles: < Hoje > à esquerda, Dia/Semana/Mês à direita, mesma altura (--ctl-h). */
 .agenda-controls-row {
-  --cap-pad: 3px;
-  --cap-btn-h: 30px;
-  --cap-h: calc(var(--cap-btn-h) + (var(--cap-pad) * 2) + 2px); /* +2px = bordas */
+  --ctl-h: 35px;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -115,23 +109,7 @@
 }
 
 .agenda-controls-row .segmented-control {
-  flex: 0 0 auto;
-  height: var(--cap-h);
-  padding: var(--cap-pad);
-}
-
-.agenda-controls-row .view-mode-slider {
-  margin-left: auto;
-}
-
-.agenda-controls-row .seg-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--cap-btn-h);
-  padding-block: 0;
-  line-height: 1;
-  white-space: nowrap;
+  height: var(--ctl-h);
 }
 
 .segmented-control {
@@ -148,14 +126,12 @@
 }
 
 .seg-btn {
-  position: relative;
-  z-index: 1;
   padding: 6px 13px;
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-secondary);
   border-radius: var(--radius-full);
-  transition: color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+  transition: all var(--transition-fast);
 }
 
 .seg-btn:hover {
@@ -163,13 +139,33 @@
 }
 
 .seg-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .seg-btn.active {
   background-color: var(--accent-primary);
   color: var(--accent-primary-fg);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 0 rgba(255, 255, 255, 0.35);
+}
+
+.date-nav-capsule {
+  gap: 2px;
+}
+
+.seg-nav-arrow {
+  padding: 6px 11px;
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.seg-nav-today {
+  padding: 6px 12px;
+  color: var(--text-primary);
+}
+
+.seg-nav-today:hover,
+.seg-nav-arrow:hover {
+  background-color: var(--lg-pill-active);
 }
 
 /* Seletor deslizante de modo (Dia / Semana / Mês) — a pílula desliza, a página não */
@@ -181,7 +177,7 @@
 .view-mode-slider .seg-btn {
   background-color: transparent !important;
   box-shadow: none !important;
-  min-width: 64px;
+  min-width: 58px;
   text-align: center;
 }
 
@@ -208,43 +204,30 @@
     width 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Cápsula de navegação de período: feedback circular discreto, sem divisores. */
-.date-nav-capsule {
-  gap: 2px;
-  padding: 3px;
-  overflow: visible;
+/* < Hoje > — design original (botões separados) + bolinha cinza ao tocar nas setas */
+.agenda-controls-row .date-nav .btn-icon,
+.agenda-controls-row .date-nav .btn {
+  height: var(--ctl-h);
 }
 
-.date-nav-capsule .seg-nav-arrow,
-.date-nav-capsule .seg-nav-today {
-  border-radius: var(--radius-full);
-  transition: color 160ms ease, background-color 160ms ease;
+.agenda-controls-row .date-nav .btn {
+  padding-block: 0;
 }
 
-.date-nav-capsule .seg-nav-arrow {
+.agenda-controls-row .date-nav .btn-icon {
   position: relative;
   isolation: isolate;
-  box-sizing: border-box;
-  width: 34px;
-  min-width: 34px;
-  height: var(--cap-btn-h, 30px);
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 34px;
-  line-height: 1;
-  transform: none;
+  width: var(--ctl-h);
+  flex: 0 0 var(--ctl-h);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-/* Chevron em SVG: centro geométrico exato, sem depender das métricas da fonte */
-.date-nav-capsule .seg-nav-icon {
+.date-nav-chevron {
   display: block;
-  flex: none;
   pointer-events: none;
 }
 
-.date-nav-capsule .seg-nav-arrow::before {
+.agenda-controls-row .date-nav .btn-icon::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -260,66 +243,26 @@
   pointer-events: none;
 }
 
-.date-nav-capsule .seg-nav-arrow:active::before,
-.date-nav-capsule .seg-nav-arrow.is-pressed::before {
+.agenda-controls-row .date-nav .btn-icon:active::before,
+.agenda-controls-row .date-nav .btn-icon.is-pressed::before {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
 
-.date-nav-capsule .seg-nav-arrow:active,
-.date-nav-capsule .seg-nav-arrow.is-pressed {
-  color: var(--text-primary);
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-}
-
-.date-nav-capsule .seg-nav-today {
-  padding-inline: 13px;
-  color: var(--text-primary);
-}
-
-.date-nav-capsule .seg-nav-today:hover {
-  background-color: var(--lg-pill-active);
-}
-
-.date-nav-capsule .seg-nav-today:active,
-.date-nav-capsule .seg-nav-today.is-pressed {
-  background-color: var(--lg-pill-active);
-  color: var(--text-primary);
-  box-shadow: none;
-  transform: scale(0.97);
-}
-
-/* Telas estreitas: encolhe só o respiro interno para as duas cápsulas caberem na mesma linha */
+/* Telas estreitas: só encolhe o respiro interno do seletor para as duas peças caberem na linha */
 @media (max-width: 389px) {
   .agenda-controls-row {
     gap: 6px;
   }
 
-  .agenda-controls-row .seg-btn {
-    padding-inline: 10px;
-  }
-
-  .agenda-controls-row .view-mode-slider .seg-btn {
-    min-width: 54px;
-  }
-
-  .date-nav-capsule .seg-nav-arrow {
-    width: 30px;
-    min-width: 30px;
-    flex-basis: 30px;
-  }
-
-  .date-nav-capsule .seg-nav-today {
+  .view-mode-slider .seg-btn {
+    min-width: 50px;
     padding-inline: 10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .date-nav-capsule .seg-nav-arrow::before,
-  .date-nav-capsule .seg-nav-arrow,
-  .date-nav-capsule .seg-nav-today {
+  .agenda-controls-row .date-nav .btn-icon::before {
     transition-duration: 0.01ms;
   }
 }

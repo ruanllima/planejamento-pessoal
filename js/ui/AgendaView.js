@@ -77,13 +77,9 @@ export class AgendaView {
 
         <div class="agenda-controls-row">
           <div class="segmented-control date-nav-capsule" role="group" aria-label="Navegação de período">
-            <button type="button" class="seg-btn seg-nav-arrow" id="nav-prev" aria-label="Período anterior">
-              <svg class="seg-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 6 9 12 15 18"/></svg>
-            </button>
+            <button type="button" class="seg-btn seg-nav-arrow" id="nav-prev" aria-label="Período anterior">‹</button>
             <button type="button" class="seg-btn seg-nav-today" id="nav-today">Hoje</button>
-            <button type="button" class="seg-btn seg-nav-arrow" id="nav-next" aria-label="Próximo período">
-              <svg class="seg-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18"/></svg>
-            </button>
+            <button type="button" class="seg-btn seg-nav-arrow" id="nav-next" aria-label="Próximo período">›</button>
           </div>
 
           <div class="segmented-control view-mode-slider" id="view-mode-slider" role="group" aria-label="Modo de visualização">

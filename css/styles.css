@@ -13,6 +13,7 @@
   --accent-sky-border: rgba(125, 211, 252, 0.65);
   --accent-primary: #e4e4df;
   --accent-primary-text: #141413;
+  --accent-primary-fg: #141413;
   --status-done: #4ade80;
   --status-done-bg: rgba(74, 222, 128, 0.12);
   --status-missed: #f87171;
