@@ -8,6 +8,61 @@ export const CATEGORY_COLOR_PALETTE = Object.freeze([
   '#C4B5FD', '#F0ABFC', '#F9A8D4', '#FCA5A5'
 ]);
 
+const EMOJI_PICKER_CATEGORIES = Object.freeze([
+  {
+    id: 'featured',
+    icon: '⭐',
+    label: 'Destaques',
+    emojis: [
+      '❤️', '🏖️', '⭐', '🔥', '✨', '🎯', '🎉',
+      '💎', '📌', '🏆', '💡', '🚀', '🌸', '🍀',
+      '☀️', '🌙', '⚡', '🎵', '💪', '🧘', '📚'
+    ]
+  },
+  {
+    id: 'faces',
+    icon: '😊',
+    label: 'Expressões',
+    emojis: [
+      '😊', '😍', '🥳', '😎', '🤩', '😌', '🥰',
+      '😁', '🤗', '😴', '🤯', '🤔', '🥹', '😤',
+      '🙏', '👏', '🙌', '🫶', '✌️', '👌', '🤝'
+    ]
+  },
+  {
+    id: 'nature',
+    icon: '🌿',
+    label: 'Natureza e Lazer',
+    emojis: [
+      '🏖️', '🌴', '🌊', '⛰️', '🏕️', '🌅', '🌈',
+      '🌺', '🌻', '🌷', '🌿', '🍃', '🌵', '🦋',
+      '✈️', '🚗', '🚲', '⛵', '🎡', '🎬', '🎮'
+    ]
+  },
+  {
+    id: 'work',
+    icon: '💼',
+    label: 'Rotina e Foco',
+    emojis: [
+      '💼', '💻', '📝', '📅', '⏰', '📈', '🎓',
+      '🏋️', '🏃', '🏊', '🩺', '💊', '🥗', '☕',
+      '🍽️', '🎂', '🛒', '🏠', '🧹', '🛠️', '💰'
+    ]
+  },
+  {
+    id: 'symbols',
+    icon: '💠',
+    label: 'Símbolos',
+    emojis: [
+      '❤️', '🩷', '🧡', '💛', '💚', '🩵', '💙',
+      '💜', '🤍', '⭐', '🌟', '💫', '✅', '❗',
+      '🔔', '🏷️', '📍', '🔖', '🎁', '🎈', '🎊'
+    ]
+  }
+]);
+
+const TRASH_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+
 function hexToHsv(hex) {
   const clean = sanitizeHexColor(hex, '#3B82F6').replace('#', '');
   const full = clean.length === 3
@@ -100,6 +155,32 @@ export class SettingsView {
       </div>
 
       <div class="panel-card">
+        <h2 class="field-label" style="margin-bottom:4px;">Destaques do Calendário</h2>
+        <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:12px;">
+          Pressione e segure um dia na visão Mês para fixar um emoji. Até 5 destaques com cores fixas.
+        </p>
+        <div class="hl-slots-grid" id="hl-slots-grid">
+          ${(settings.day_highlight_slots || [])
+            .map((slot) => {
+              const filled = Boolean(slot.emoji);
+              return `
+                <button
+                  type="button"
+                  class="hl-slot-tile ${filled ? 'is-filled' : 'is-empty'}"
+                  data-slot-id="${slot.id}"
+                  data-tone="${slot.id}"
+                  aria-label="${filled ? `Editar destaque ${slot.label} (${slot.emoji})` : `Adicionar emoji ao destaque ${slot.label}`}"
+                >
+                  ${filled ? `<span class="hl-slot-emoji">${this._escape(slot.emoji)}</span>` : `<span class="hl-slot-plus" aria-hidden="true">+</span>`}
+                  <span class="hl-slot-dot" aria-hidden="true"></span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+
+      <div class="panel-card">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
           <h2 class="field-label" style="margin:0;">Lista Global de Busca e Prioridade</h2>
           ${
@@ -153,7 +234,7 @@ export class SettingsView {
       </div>
     `;
 
-    this._bindGlobalControls(categories, globalCategories, availableForGlobal);
+    this._bindGlobalControls(categories, globalCategories, availableForGlobal, settings);
 
     const catListEl = this.container.querySelector('#cat-list');
     for (const cat of categories) {
@@ -195,7 +276,7 @@ export class SettingsView {
     }
   }
 
-  _bindGlobalControls(categories, globalCategories, availableForGlobal) {
+  _bindGlobalControls(categories, globalCategories, availableForGlobal, settings) {
     this.container.querySelectorAll('[data-tmode]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         await this.repo.saveSettings({ time_mode: btn.dataset.tmode });
@@ -209,6 +290,16 @@ export class SettingsView {
         document.documentElement.setAttribute('data-theme', theme);
         await this.repo.saveSettings({ theme });
         await this.onStateChange();
+      });
+    });
+
+    this.container.querySelectorAll('.hl-slot-tile').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slotId = btn.dataset.slotId;
+        const slot = (settings.day_highlight_slots || []).find((s) => s.id === slotId);
+        if (slot) {
+          this._openHighlightSlotModal(slot, settings);
+        }
       });
     });
 
@@ -713,6 +804,103 @@ export class SettingsView {
       const willOpen = universalPicker.classList.contains('hidden');
       setCustomPickerOpen(willOpen);
     });
+  }
+
+  _openHighlightSlotModal(slot, settings) {
+    const body = document.createElement('div');
+    let activeCatId = EMOJI_PICKER_CATEGORIES[0].id;
+
+    const saveSlotEmoji = async (emoji) => {
+      const updatedSlots = (settings.day_highlight_slots || []).map((s) =>
+        s.id === slot.id ? { ...s, emoji } : s
+      );
+      await this.repo.saveSettings({ day_highlight_slots: updatedSlots });
+      this.modal.close();
+      await this.onStateChange();
+    };
+
+    const renderPicker = () => {
+      const activeCat = EMOJI_PICKER_CATEGORIES.find((c) => c.id === activeCatId) || EMOJI_PICKER_CATEGORIES[0];
+      const hasEmoji = Boolean(slot.emoji);
+
+      body.innerHTML = `
+        <div class="emoji-picker-header">
+          <div class="emoji-picker-preview">
+            <span class="emoji-picker-preview-chip ${hasEmoji ? '' : 'is-empty'}" data-tone="${slot.id}">
+              ${hasEmoji ? this._escape(slot.emoji) : '+'}
+            </span>
+            <div>
+              <div style="font-size:0.84rem; font-weight:700; color:var(--text-primary);">Tom ${this._escape(slot.label)}</div>
+              <div style="font-size:0.72rem; color:var(--text-secondary);">
+                ${hasEmoji ? 'Escolha outro emoji ou remova' : 'Escolha um emoji para ativar este destaque'}
+              </div>
+            </div>
+          </div>
+          ${
+            hasEmoji
+              ? `<button type="button" class="emoji-picker-remove-btn" id="btn-remove-slot-emoji" title="Remover emoji" aria-label="Remover emoji deste destaque">${TRASH_ICON_SVG}</button>`
+              : ''
+          }
+        </div>
+
+        <div class="emoji-picker-tabs" role="tablist" aria-label="Categorias de emoji">
+          ${EMOJI_PICKER_CATEGORIES.map(
+            (cat) => `
+              <button
+                type="button"
+                class="emoji-picker-tab ${cat.id === activeCat.id ? 'is-active' : ''}"
+                data-emoji-cat="${cat.id}"
+                role="tab"
+                aria-selected="${cat.id === activeCat.id}"
+                title="${cat.label}"
+                aria-label="${cat.label}"
+              >${cat.icon}</button>
+            `
+          ).join('')}
+        </div>
+
+        <div class="emoji-picker-grid" role="listbox" aria-label="Selecionar emoji">
+          ${activeCat.emojis
+            .map(
+              (em) => `
+                <button
+                  type="button"
+                  class="emoji-picker-item ${slot.emoji === em ? 'is-selected' : ''}"
+                  data-emoji-val="${em}"
+                  role="option"
+                  aria-selected="${slot.emoji === em}"
+                >${em}</button>
+              `
+            )
+            .join('')}
+        </div>
+      `;
+
+      const removeBtn = body.querySelector('#btn-remove-slot-emoji');
+      if (removeBtn) {
+        removeBtn.addEventListener('click', async () => {
+          await saveSlotEmoji(null);
+          this.showToast(`Destaque ${slot.label} removido.`);
+        });
+      }
+
+      body.querySelectorAll('.emoji-picker-tab').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          activeCatId = tabBtn.dataset.emojiCat;
+          renderPicker();
+        });
+      });
+
+      body.querySelectorAll('.emoji-picker-item').forEach((itemBtn) => {
+        itemBtn.addEventListener('click', async () => {
+          const picked = itemBtn.dataset.emojiVal;
+          await saveSlotEmoji(picked);
+        });
+      });
+    };
+
+    renderPicker();
+    this.modal.open(`Destaque · ${slot.label}`, body);
   }
 
   _escape(str) {

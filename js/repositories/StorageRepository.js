@@ -21,6 +21,9 @@ export class StorageRepository {
   async getSettings() { throw new Error('Not implemented'); }
   async saveSettings(settings) { throw new Error('Not implemented'); }
 
+  async getDayHighlights() { throw new Error('Not implemented'); }
+  async setDayHighlight(dateStr, highlight) { throw new Error('Not implemented'); }
+
   async exportAll() { throw new Error('Not implemented'); }
   async importAll(payload) { throw new Error('Not implemented'); }
   async clearAll() { throw new Error('Not implemented'); }

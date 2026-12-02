@@ -35,8 +35,14 @@ export class AgendaView {
     this.anchorDate = toDateStr(new Date());
     this._scrollToTodayPending = false;
     this._pendingSwipeEnterDir = 0;
+    this._highlightBarEl = null;
+    this._highlightBarCleanup = null;
+    this._suppressNextCellClick = false;
 
-    window.addEventListener('resize', () => this._positionViewModePill(), { passive: true });
+    window.addEventListener('resize', () => {
+      this._positionViewModePill();
+      this._closeHighlightBar();
+    }, { passive: true });
     this._bindContentSwipe();
   }
 
@@ -50,10 +56,12 @@ export class AgendaView {
   }
 
   async render() {
+    this._closeHighlightBar();
     const todayStr = toDateStr(new Date());
-    const [categories, settings] = await Promise.all([
+    const [categories, settings, dayHighlights] = await Promise.all([
       this.repo.getCategories(),
-      this.repo.getSettings()
+      this.repo.getSettings(),
+      this.repo.getDayHighlights()
     ]);
     const catMap = new Map(categories.map((c) => [c.id, c]));
 
@@ -74,7 +82,7 @@ export class AgendaView {
       <header class="agenda-header-band">
         <div class="agenda-title-line">
           <h1 class="agenda-month-year">${this._getFixedMonthYearTitle()}</h1>
-          ${this._renderHeaderCoadjuvants(todayStr)}
+          ${this._renderHeaderCoadjuvants(todayStr, dayHighlights)}
         </div>
 
         <div class="agenda-controls-row">
@@ -123,7 +131,7 @@ export class AgendaView {
     if (this.viewMode === 'day') {
       this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
     } else if (this.viewMode === 'week') {
-      this._renderWeekView(contentEl, visibleDates, events, catMap, settings, todayStr);
+      this._renderWeekView(contentEl, visibleDates, events, catMap, settings, todayStr, dayHighlights);
       if (this._scrollToTodayPending) {
         this._scrollToTodayPending = false;
         const todayCard = contentEl.querySelector('.day-row-card.is-today');
@@ -134,7 +142,7 @@ export class AgendaView {
         }
       }
     } else {
-      this._renderMonthView(contentEl, events, categories, catMap, settings, todayStr);
+      this._renderMonthView(contentEl, events, categories, catMap, settings, todayStr, dayHighlights);
     }
   }
 
@@ -143,16 +151,21 @@ export class AgendaView {
     return `${getMonthName(d.getMonth())} ${d.getFullYear()}`;
   }
 
-  _renderHeaderCoadjuvants(todayStr) {
+  _renderHeaderCoadjuvants(todayStr, dayHighlights = {}) {
     if (this.viewMode === 'day') {
       const weekdayFull = getWeekdayFull(this.anchorDate);
       const dayDate = formatDayMonth(this.anchorDate);
       const isToday = this.anchorDate === todayStr;
+      const dayHighlight = dayHighlights[this.anchorDate];
+      const emojiHtml = dayHighlight
+        ? `<span class="header-coadjuvant-emoji" aria-label="Destaque do dia">${this._escape(dayHighlight.emoji)}</span>`
+        : '';
       return `
         <div class="header-coadjuvant-group" aria-live="polite">
           <span class="header-coadjuvant-card">${weekdayFull}</span>
           <span class="header-coadjuvant-card ${isToday ? 'is-today' : ''}">${dayDate}</span>
         </div>
+        ${emojiHtml}
       `;
     }
 
@@ -275,6 +288,7 @@ export class AgendaView {
     };
 
     this.container.addEventListener('touchstart', (e) => {
+      if (this._highlightBarEl) return;
       if (e.touches.length !== 1) return;
       const contentEl = e.target.closest('#agenda-content');
       if (!contentEl) return;
@@ -341,7 +355,7 @@ export class AgendaView {
     }, { passive: true });
   }
 
-  _renderWeekView(container, weekDates, events, catMap, settings, todayStr) {
+  _renderWeekView(container, weekDates, events, catMap, settings, todayStr, dayHighlights = {}) {
     const list = document.createElement('div');
     list.className = 'week-vertical-list';
 
@@ -351,11 +365,16 @@ export class AgendaView {
       dayCard.dataset.date = dateStr;
       const d = parseDateStr(dateStr);
       const dateLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const hl = dayHighlights[dateStr];
+      const hlHtml = hl
+        ? `<span class="week-day-highlight-emoji" aria-label="Destaque do dia">${this._escape(hl.emoji)}</span>`
+        : '';
 
       dayCard.innerHTML = `
         <div class="day-col-header">
           <span class="day-name">${getWeekdayFull(dateStr)}</span>
           <span class="day-num ${dateStr === todayStr ? 'is-today' : 'is-other'}">${dateLabel}</span>
+          ${hlHtml}
         </div>
         <div class="day-shifts-stack"></div>
       `;
@@ -433,7 +452,7 @@ export class AgendaView {
     container.appendChild(list);
   }
 
- _renderMonthView(container, events, categories, catMap, settings, todayStr) {
+ _renderMonthView(container, events, categories, catMap, settings, todayStr, dayHighlights = {}) {
     const d = parseDateStr(this.anchorDate);
     const cells = getMonthGridDates(d.getFullYear(), d.getMonth());
 
@@ -467,9 +486,15 @@ export class AgendaView {
                 return `<span class="month-summary-slot ${isFailed ? 'is-failed' : ''}" style="--cat-color:${color};" title="${shiftMeta.label}: ${this._escape(cleanTitle)}">${this._escape(cleanTitle)}</span>`;
               }).join('');
 
+              const summaryHl = dayHighlights[cell.dateStr];
+              const summaryEmojiHtml = summaryHl
+                ? `<span class="month-summary-emoji" aria-hidden="true">${this._escape(summaryHl.emoji)}</span>`
+                : '';
+
               return `
                 <div class="month-summary-row ${isToday ? 'is-today' : ''}" data-date="${cell.dateStr}">
                   <div class="month-summary-date-col">
+                    ${summaryEmojiHtml}
                     <span class="month-summary-weekday">${weekdayAbbr}</span>
                     <span class="month-summary-daynum ${isToday ? 'is-today' : ''}">${cell.dayNum}</span>
                   </div>
@@ -519,9 +544,13 @@ export class AgendaView {
     for (const cell of cells) {
       const dayEvents = events.filter((e) => e.date === cell.dateStr);
       const isToday = cell.dateStr === todayStr;
+      const cellHighlight = dayHighlights[cell.dateStr] || null;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `month-cell ${cell.isCurrentMonth ? '' : 'other-month'} ${isToday ? 'is-today' : ''}`;
+      if (cellHighlight) {
+        btn.dataset.highlightTone = cellHighlight.tone;
+      }
 
       const slotsHtml = SHIFT_ORDER.map((shiftId, rowIdx) => {
         const ev = dayEvents.find((e) => e.shift === shiftId);
@@ -541,12 +570,29 @@ export class AgendaView {
         `;
       }).join('');
 
+      const pinHtml = cellHighlight
+        ? `<span class="month-cell-pin" aria-hidden="true">${this._escape(cellHighlight.emoji)}</span>`
+        : '';
+
       btn.innerHTML = `
+        ${pinHtml}
         <span class="month-cell-num ${isToday ? 'is-today' : 'is-other'}">${cell.dayNum}</span>
         <div class="month-dots">${slotsHtml}</div>
       `;
 
+      if (cell.isCurrentMonth) {
+        this._bindMonthCellLongPress(btn, cell.dateStr, cellHighlight, settings);
+      }
+
       btn.addEventListener('click', async () => {
+        if (this._suppressNextCellClick) {
+          this._suppressNextCellClick = false;
+          return;
+        }
+        if (this._highlightBarEl) {
+          this._closeHighlightBar();
+          return;
+        }
         const cats = await this.repo.getCategories();
         this._openDayQuickSheet(cell.dateStr, dayEvents, cats, settings);
       });
@@ -939,6 +985,163 @@ export class AgendaView {
     });
 
     this.modal.open(`${formatDayShort(eventDraft.date || this.anchorDate)} (${shiftLabel})`, form);
+  }
+
+  _bindMonthCellLongPress(cellEl, dateStr, currentHighlight, settings) {
+    let pressTimer = null;
+    let feedbackTimer = null;
+    let startX = 0;
+    let startY = 0;
+
+    const clearTimers = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+      if (feedbackTimer) {
+        clearTimeout(feedbackTimer);
+        feedbackTimer = null;
+      }
+      cellEl.classList.remove('is-longpressing');
+    };
+
+    cellEl.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+    });
+
+    cellEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      clearTimers();
+      startX = e.clientX;
+      startY = e.clientY;
+
+      feedbackTimer = setTimeout(() => {
+        cellEl.classList.add('is-longpressing');
+      }, 130);
+
+      pressTimer = setTimeout(() => {
+        clearTimers();
+        this._suppressNextCellClick = true;
+        if (navigator.vibrate) {
+          try { navigator.vibrate(12); } catch (_) {}
+        }
+        this._openHighlightBar(cellEl, dateStr, currentHighlight, settings);
+      }, 420);
+    });
+
+    cellEl.addEventListener('pointermove', (e) => {
+      if (!pressTimer && !feedbackTimer) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
+        clearTimers();
+      }
+    });
+
+    cellEl.addEventListener('pointerup', clearTimers);
+    cellEl.addEventListener('pointercancel', clearTimers);
+    cellEl.addEventListener('pointerleave', clearTimers);
+  }
+
+  _closeHighlightBar() {
+    if (this._highlightBarCleanup) {
+      this._highlightBarCleanup();
+      this._highlightBarCleanup = null;
+    }
+    if (this._highlightBarEl) {
+      this._highlightBarEl.remove();
+      this._highlightBarEl = null;
+    }
+  }
+
+  _openHighlightBar(cellEl, dateStr, currentHighlight, settings) {
+    this._closeHighlightBar();
+
+    const activeSlots = (settings.day_highlight_slots || []).filter((s) => Boolean(s.emoji));
+    const hasCurrent = Boolean(currentHighlight && currentHighlight.emoji);
+    const matchesActiveSlot = hasCurrent && activeSlots.some((s) => s.emoji === currentHighlight.emoji);
+
+    if (activeSlots.length === 0 && !hasCurrent) {
+      if (this.showToast) {
+        this.showToast('Adicione emojis de destaque em Ajustes.');
+      }
+      return;
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'day-highlight-bar';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Destacar dia');
+
+    for (const slot of activeSlots) {
+      const isSelected = hasCurrent && currentHighlight.emoji === slot.emoji;
+      const optBtn = document.createElement('button');
+      optBtn.type = 'button';
+      optBtn.className = `day-highlight-bar-btn ${isSelected ? 'is-active' : ''}`;
+      optBtn.textContent = slot.emoji;
+      optBtn.setAttribute('aria-label', isSelected ? `Remover destaque ${slot.emoji}` : `Destacar com ${slot.emoji}`);
+      optBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const nextHighlight = isSelected ? null : { emoji: slot.emoji, tone: slot.id };
+        await this.repo.setDayHighlight(dateStr, nextHighlight);
+        this._closeHighlightBar();
+        await this.render();
+      });
+      bar.appendChild(optBtn);
+    }
+
+    if (hasCurrent && !matchesActiveSlot) {
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'day-highlight-bar-btn is-clear';
+      clearBtn.textContent = '×';
+      clearBtn.setAttribute('aria-label', 'Remover destaque do dia');
+      clearBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await this.repo.setDayHighlight(dateStr, null);
+        this._closeHighlightBar();
+        await this.render();
+      });
+      bar.appendChild(clearBtn);
+    }
+
+    document.body.appendChild(bar);
+    this._highlightBarEl = bar;
+
+    const cellRect = cellEl.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    const margin = 8;
+    const desiredLeft = cellRect.left + cellRect.width / 2 - barRect.width / 2;
+    const clampedLeft = Math.max(margin, Math.min(window.innerWidth - barRect.width - margin, desiredLeft));
+    const clampedTop = Math.max(margin, cellRect.top - barRect.height - 6);
+
+    bar.style.left = `${Math.round(clampedLeft)}px`;
+    bar.style.top = `${Math.round(clampedTop)}px`;
+
+    requestAnimationFrame(() => {
+      bar.classList.add('is-open');
+    });
+
+    const openedAt = Date.now();
+    const onOutsidePointerDown = (e) => {
+      if (Date.now() - openedAt < 120) return;
+      if (bar.contains(e.target)) return;
+      this._closeHighlightBar();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') this._closeHighlightBar();
+    };
+    const onScroll = () => {
+      this._closeHighlightBar();
+    };
+
+    document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+
+    this._highlightBarCleanup = () => {
+      document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, { capture: true });
+    };
   }
 
   _escape(str) {

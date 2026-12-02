@@ -8,8 +8,52 @@ const STORAGE_KEYS = {
   RECURRENCES: 'chronos_recurrences_v1',
   SUPPRESSED_REC: 'chronos_suppressed_rec_v1',
   COMPENSATIONS: 'chronos_compensations_v1',
-  SETTINGS: 'chronos_settings_v1'
+  SETTINGS: 'chronos_settings_v1',
+  DAY_HIGHLIGHTS: 'chronos_day_highlights_v1'
 };
+
+export const DAY_HIGHLIGHT_TONES = Object.freeze([
+  { id: 'pink', label: 'Rosa', defaultEmoji: '❤️' },
+  { id: 'green', label: 'Verde', defaultEmoji: '🏖️' },
+  { id: 'yellow', label: 'Amarelo', defaultEmoji: '⭐' },
+  { id: 'cyan', label: 'Ciano', defaultEmoji: null },
+  { id: 'purple', label: 'Roxo', defaultEmoji: null }
+]);
+
+const VALID_TONE_IDS = new Set(DAY_HIGHLIGHT_TONES.map((t) => t.id));
+
+export function normalizeHighlightSlots(rawSlots) {
+  const byId = new Map();
+  if (Array.isArray(rawSlots)) {
+    for (const item of rawSlots) {
+      if (item && typeof item.id === 'string' && VALID_TONE_IDS.has(item.id)) {
+        const emoji = typeof item.emoji === 'string' && item.emoji.trim() ? item.emoji.trim() : null;
+        byId.set(item.id, emoji);
+      }
+    }
+  }
+  const hasSaved = Array.isArray(rawSlots) && rawSlots.length > 0;
+  return DAY_HIGHLIGHT_TONES.map((tone) => ({
+    id: tone.id,
+    label: tone.label,
+    emoji: hasSaved ? (byId.has(tone.id) ? byId.get(tone.id) : null) : tone.defaultEmoji
+  }));
+}
+
+function normalizeDayHighlightsMap(raw) {
+  const result = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
+  for (const [dateStr, val] of Object.entries(raw)) {
+    if (!isValidDateStr(dateStr)) continue;
+    if (!val || typeof val !== 'object') continue;
+    const emoji = typeof val.emoji === 'string' ? val.emoji.trim() : '';
+    const tone = typeof val.tone === 'string' && VALID_TONE_IDS.has(val.tone) ? val.tone : 'pink';
+    if (emoji) {
+      result[dateStr] = { emoji, tone };
+    }
+  }
+  return result;
+}
 
 
 const DEFAULT_ALLOWED_DAYS = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
@@ -23,7 +67,12 @@ function normalizeAllowedDays(value) {
 const DEFAULT_SETTINGS = {
   time_mode: 'shifts',
   theme: 'dark',
-  seeded: true
+  seeded: true,
+  day_highlight_slots: DAY_HIGHLIGHT_TONES.map((t) => ({
+    id: t.id,
+    label: t.label,
+    emoji: t.defaultEmoji
+  }))
 };
 
 export class LocalStorageAdapter extends StorageRepository {
@@ -284,28 +333,53 @@ export class LocalStorageAdapter extends StorageRepository {
   }
 
   async getSettings() {
-    return { ...DEFAULT_SETTINGS, ...this._read(STORAGE_KEYS.SETTINGS, {}) };
+    const merged = { ...DEFAULT_SETTINGS, ...this._read(STORAGE_KEYS.SETTINGS, {}) };
+    merged.day_highlight_slots = normalizeHighlightSlots(merged.day_highlight_slots);
+    return merged;
   }
 
   async saveSettings(partial) {
     return this.commitAtomic(async () => {
       const current = await this.getSettings();
       const updated = { ...current, ...partial };
+      updated.day_highlight_slots = normalizeHighlightSlots(updated.day_highlight_slots);
       this._write(STORAGE_KEYS.SETTINGS, updated);
       return updated;
     });
   }
 
+  async getDayHighlights() {
+    return normalizeDayHighlightsMap(this._read(STORAGE_KEYS.DAY_HIGHLIGHTS, {}));
+  }
+
+  async setDayHighlight(dateStr, highlight) {
+    if (!isValidDateStr(dateStr)) {
+      throw new Error(`Data inválida para destaque: ${dateStr}`);
+    }
+    return this.commitAtomic(async () => {
+      const map = await this.getDayHighlights();
+      if (!highlight || !highlight.emoji) {
+        delete map[dateStr];
+      } else {
+        const tone = VALID_TONE_IDS.has(highlight.tone) ? highlight.tone : 'pink';
+        map[dateStr] = { emoji: String(highlight.emoji).trim(), tone };
+      }
+      this._write(STORAGE_KEYS.DAY_HIGHLIGHTS, map);
+      return map[dateStr] || null;
+    });
+  }
+
   async exportAll() {
     return {
-      version: 4,
+      version: 5,
       exported_at: nowISO(),
       categories: await this.getCategories(),
       events: await this.getEvents(),
       recurrences: await this.getRecurrences(),
       suppressed_recurrences: await this.getSuppressedRecurrences(),
       compensations: await this.getCompensationLogs(),
-      settings: await this.getSettings()
+      settings: await this.getSettings(),
+      day_highlights: await this.getDayHighlights()
     };
   }
 
@@ -369,7 +443,14 @@ export class LocalStorageAdapter extends StorageRepository {
       this._write(STORAGE_KEYS.SUPPRESSED_REC, suppressed);
       this._write(STORAGE_KEYS.COMPENSATIONS, compensations);
       if (payload.settings && typeof payload.settings === 'object') {
-        this._write(STORAGE_KEYS.SETTINGS, { ...DEFAULT_SETTINGS, ...payload.settings });
+        const nextSettings = { ...DEFAULT_SETTINGS, ...payload.settings };
+        nextSettings.day_highlight_slots = normalizeHighlightSlots(nextSettings.day_highlight_slots);
+        this._write(STORAGE_KEYS.SETTINGS, nextSettings);
+      }
+      if (payload.day_highlights && typeof payload.day_highlights === 'object') {
+        this._write(STORAGE_KEYS.DAY_HIGHLIGHTS, normalizeDayHighlightsMap(payload.day_highlights));
+      } else {
+        this._write(STORAGE_KEYS.DAY_HIGHLIGHTS, {});
       }
     });
   }
