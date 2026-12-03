@@ -74,6 +74,7 @@ class RitmApp {
     this._bindNavigation();
     this._bindLiquidGlassSpecular();
     this._registerServiceWorker();
+    window.addEventListener('resize', () => this._positionNavPill({ animate: false }), { passive: true });
     await this.refreshAll();
 
     setInterval(async () => {
@@ -115,7 +116,7 @@ class RitmApp {
     }
   }
 
-  _syncNavActiveState() {
+  _syncNavActiveState({ animate = true } = {}) {
     const isMonthView = this.activeTab === 'agenda' && this.agendaView.viewMode === 'month';
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       const shortcut = btn.dataset.agendaShortcut;
@@ -128,6 +129,20 @@ class RitmApp {
       btn.classList.toggle('active', isSelected);
       btn.setAttribute('aria-selected', String(isSelected));
     });
+    this._positionNavPill({ animate: animate && Boolean(this._navPillInitialized) });
+    this._navPillInitialized = true;
+  }
+
+  _positionNavPill({ animate = false } = {}) {
+    const navItems = document.querySelector('.nav-items');
+    if (!navItems) return;
+    const pill = navItems.querySelector('.nav-sliding-pill');
+    const activeBtn = navItems.querySelector('.nav-btn.active');
+    if (!pill || !activeBtn) return;
+
+    pill.classList.toggle('is-animated', animate);
+    pill.style.width = `${activeBtn.offsetWidth}px`;
+    pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
   }
 
   _bindNavigation() {
@@ -157,6 +172,11 @@ class RitmApp {
     this.activeTab = tabName;
     this._syncNavActiveState();
 
+    const mainEl = document.getElementById('app-main');
+    if (mainEl) {
+      mainEl.classList.toggle('has-agenda-header', tabName === 'agenda');
+    }
+
     document.querySelectorAll('.view-section').forEach((sec) => {
       sec.classList.toggle('hidden', sec.id !== `view-${tabName}`);
       sec.classList.toggle('active', sec.id === `view-${tabName}`);
@@ -167,6 +187,10 @@ class RitmApp {
 
   async refreshAll() {
     this._syncNavActiveState();
+    const mainEl = document.getElementById('app-main');
+    if (mainEl) {
+      mainEl.classList.toggle('has-agenda-header', this.activeTab === 'agenda');
+    }
     await this._updateCompensationBadge();
 
     if (this.activeTab === 'agenda') {

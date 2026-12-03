@@ -19,17 +19,6 @@
   <link rel="stylesheet" href="./css/components.css" />
 </head>
 <body>
-    <!-- Filtro óptico SVG de refração líquida para camadas flutuantes (Liquid Glass) -->
-  <svg width="0" height="0" style="position:fixed;pointer-events:none;opacity:0" aria-hidden="true">
-    <defs>
-      <filter id="ritm-liquid-refraction" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.014 0.022" numOctaves="2" seed="7" result="liquidNoise" />
-        <feGaussianBlur in="liquidNoise" stdDeviation="1.8" result="smoothMap" />
-        <feDisplacementMap in="SourceGraphic" in2="smoothMap" scale="5" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
-
   <div class="app-shell">
     <nav class="app-nav" aria-label="Navegação Principal">
       <div class="nav-brand">
@@ -37,6 +26,7 @@
         <span class="brand-title">Ritm</span>
       </div>
       <div class="nav-items" role="tablist">
+        <span class="nav-sliding-pill" aria-hidden="true"></span>
         <button class="nav-btn active" data-tab="agenda" data-agenda-shortcut="home" role="tab" aria-selected="true" aria-label="Início (Agenda)" title="Início">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/><path d="M9.5 21v-6a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5v6"/></svg>
           <span class="nav-desktop-label">Início</span>

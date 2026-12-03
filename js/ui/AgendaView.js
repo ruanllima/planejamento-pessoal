@@ -137,7 +137,7 @@ export class AgendaView {
         const todayCard = contentEl.querySelector('.day-row-card.is-today');
         if (todayCard) {
           requestAnimationFrame(() => {
-            todayCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            requestAnimationFrame(() => this._scrollCardToVisualCenter(todayCard));
           });
         }
       }
@@ -226,6 +226,48 @@ export class AgendaView {
     if (!btn) return;
     btn.classList.add('is-pressed');
     setTimeout(() => btn.classList.remove('is-pressed'), 180);
+  }
+
+  _scrollCardToVisualCenter(cardEl) {
+    if (!cardEl) return;
+    const headerEl = this.container.querySelector('.agenda-header-band');
+    const navEl = document.querySelector('.app-nav');
+    const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 0;
+    const navRect = navEl ? navEl.getBoundingClientRect() : null;
+    const isBottomNav = Boolean(navRect && navRect.top > window.innerHeight * 0.5);
+    const visibleBottom = isBottomNav ? navRect.top : window.innerHeight;
+
+    const visibleCenterY = headerBottom + (visibleBottom - headerBottom) / 2;
+    const cardRect = cardEl.getBoundingClientRect();
+    const cardCenterY = cardRect.top + cardRect.height / 2;
+    const deltaY = cardCenterY - visibleCenterY;
+
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const startY = window.scrollY;
+    const targetY = Math.max(0, Math.min(maxScroll, startY + deltaY));
+    const distance = targetY - startY;
+
+    if (Math.abs(distance) < 2) return;
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      window.scrollTo(0, targetY);
+      return;
+    }
+
+    const duration = 240;
+    const startTime = performance.now();
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      window.scrollTo(0, startY + distance * easeOutCubic(progress));
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      }
+    };
+
+    requestAnimationFrame(step);
   }
 
   _bindHeaderEvents() {
