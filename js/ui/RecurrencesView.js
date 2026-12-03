@@ -5,12 +5,13 @@ import { escapeHtml } from './domUtils.js';
 const DAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 export class RecurrencesView {
-  constructor({ container, repo, modal, onStateChange, showToast }) {
+  constructor({ container, repo, modal, onStateChange, showToast, onBackToSettings = null }) {
     this.container = container;
     this.repo = repo;
     this.modal = modal;
     this.onStateChange = onStateChange;
     this.showToast = showToast;
+    this.onBackToSettings = onBackToSettings;
   }
 
   async render() {
@@ -20,7 +21,19 @@ export class RecurrencesView {
     ]);
     const catMap = new Map(categories.map((c) => [c.id, c]));
 
+    const backBtnHtml = typeof this.onBackToSettings === 'function'
+      ? `
+        <button type="button" class="subpage-back-btn" id="btn-back-to-settings" aria-label="Voltar para Ajustes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>Ajustes</span>
+        </button>
+      `
+      : '';
+
     this.container.innerHTML = `
+      ${backBtnHtml}
       <header class="view-header">
         <div>
           <h1 class="view-title">Recorrências</h1>
@@ -32,6 +45,11 @@ export class RecurrencesView {
       <h2 class="field-label section-heading">Regras Ativas (${recurrences.length})</h2>
       <div id="rec-list" class="log-list"></div>
     `;
+
+    const backBtn = this.container.querySelector('#btn-back-to-settings');
+    if (backBtn && typeof this.onBackToSettings === 'function') {
+      backBtn.addEventListener('click', () => this.onBackToSettings());
+    }
 
     this.container.querySelector('#btn-new-rec').addEventListener('click', () => {
       this._openRecurrenceModal(null, categories);

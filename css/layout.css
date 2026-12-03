@@ -18,6 +18,22 @@
   padding-top: 0;
 }
 
+.app-main.is-todo-view {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main.is-todo-view #view-todo.active {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .app-nav {
   position: fixed;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -44,6 +60,15 @@
     inset 0 -1px 0 0 var(--lg-specular-side);
   padding: 5px;
   overflow: hidden;
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 839px) {
+  body.todo-keyboard-open .app-nav {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(-50%, 24px, 0);
+  }
 }
 
 .nav-brand {

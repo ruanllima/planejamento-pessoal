@@ -1,5 +1,11 @@
 import { StorageRepository } from './StorageRepository.js';
-import { EVENT_STATUS, nowISO } from '../domain/entities.js';
+import {
+  DEFAULT_TODO_LIST_ID,
+  EVENT_STATUS,
+  createTodoItem,
+  createTodoList,
+  nowISO
+} from '../domain/entities.js';
 import { isEventInFuture, isValidDateStr, validateEventInput } from '../domain/DateUtils.js';
 
 const STORAGE_KEYS = {
@@ -9,7 +15,9 @@ const STORAGE_KEYS = {
   SUPPRESSED_REC: 'chronos_suppressed_rec_v1',
   COMPENSATIONS: 'chronos_compensations_v1',
   SETTINGS: 'chronos_settings_v1',
-  DAY_HIGHLIGHTS: 'chronos_day_highlights_v1'
+  DAY_HIGHLIGHTS: 'chronos_day_highlights_v1',
+  TODO_LISTS: 'chronos_todo_lists_v1',
+  TODO_ITEMS: 'chronos_todo_items_v1'
 };
 
 export const DAY_HIGHLIGHT_TONES = Object.freeze([
@@ -51,6 +59,73 @@ function normalizeDayHighlightsMap(raw) {
     if (emoji) {
       result[dateStr] = { emoji, tone };
     }
+  }
+  return result;
+}
+
+function ensureDefaultTodoList(rawLists) {
+  const lists = [];
+  const seenIds = new Set();
+  let hasDefault = false;
+
+  if (Array.isArray(rawLists)) {
+    for (const item of rawLists) {
+      if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id.trim()) continue;
+      if (seenIds.has(item.id)) continue;
+      const name = typeof item.name === 'string' ? item.name.trim().slice(0, 80) : '';
+      if (!name) continue;
+      const isDefault = Boolean(item.is_default || item.id === DEFAULT_TODO_LIST_ID);
+      if (isDefault) hasDefault = true;
+      seenIds.add(item.id);
+      lists.push({
+        id: item.id,
+        name,
+        is_default: isDefault,
+        created_at: typeof item.created_at === 'string' ? item.created_at : nowISO(),
+        updated_at: typeof item.updated_at === 'string' ? item.updated_at : nowISO()
+      });
+    }
+  }
+
+  if (!hasDefault) {
+    lists.unshift(
+      createTodoList({
+        id: DEFAULT_TODO_LIST_ID,
+        name: 'Tarefas',
+        is_default: true
+      })
+    );
+  } else {
+    lists.sort((a, b) => Number(b.is_default) - Number(a.is_default));
+  }
+
+  return lists;
+}
+
+function normalizeTodoItems(rawItems, validListIds) {
+  if (!Array.isArray(rawItems)) return [];
+  const result = [];
+  const seenIds = new Set();
+  for (const item of rawItems) {
+    if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id.trim()) continue;
+    if (seenIds.has(item.id)) continue;
+    const title = typeof item.title === 'string' ? item.title.trim().slice(0, 240) : '';
+    if (!title) continue;
+    seenIds.add(item.id);
+    const listId =
+      typeof item.list_id === 'string' && validListIds.has(item.list_id)
+        ? item.list_id
+        : DEFAULT_TODO_LIST_ID;
+    const completed = Boolean(item.completed);
+    result.push({
+      id: item.id,
+      list_id: listId,
+      title,
+      completed,
+      completed_at: completed && typeof item.completed_at === 'string' ? item.completed_at : (completed ? nowISO() : null),
+      created_at: typeof item.created_at === 'string' ? item.created_at : nowISO(),
+      updated_at: typeof item.updated_at === 'string' ? item.updated_at : nowISO()
+    });
   }
   return result;
 }
@@ -378,9 +453,137 @@ export class LocalStorageAdapter extends StorageRepository {
     });
   }
 
+  async getTodoLists() {
+    return ensureDefaultTodoList(this._read(STORAGE_KEYS.TODO_LISTS, []));
+  }
+
+  async saveTodoList(list) {
+    return this.commitAtomic(async () => {
+      const lists = await this.getTodoLists();
+      const record = createTodoList({ ...list, updated_at: nowISO() });
+      const duplicate = lists.find(
+        (existing) =>
+          existing.id !== record.id &&
+          existing.name.toLowerCase() === record.name.toLowerCase()
+      );
+      if (duplicate) {
+        throw new Error('Já existe uma lista com esse nome.');
+      }
+
+      const idx = lists.findIndex((existing) => existing.id === record.id);
+      if (idx >= 0) {
+        lists[idx] = { ...lists[idx], ...record, is_default: lists[idx].is_default };
+      } else {
+        lists.push(record);
+      }
+
+      this._write(STORAGE_KEYS.TODO_LISTS, lists);
+      return record;
+    });
+  }
+
+  async deleteTodoList(listId) {
+    return this.commitAtomic(async () => {
+      const lists = await this.getTodoLists();
+      const target = lists.find((l) => l.id === listId);
+      if (!target) {
+        throw new Error('Lista não encontrada.');
+      }
+      if (target.is_default || target.id === DEFAULT_TODO_LIST_ID || lists.length <= 1) {
+        throw new Error('A lista padrão não pode ser excluída.');
+      }
+
+      const nextLists = lists.filter((l) => l.id !== listId);
+      const validIds = new Set(nextLists.map((l) => l.id));
+      const allItems = normalizeTodoItems(
+        this._read(STORAGE_KEYS.TODO_ITEMS, []),
+        new Set(lists.map((l) => l.id))
+      );
+      const removedItems = allItems.filter((item) => item.list_id === listId);
+      const remainingItems = allItems.filter((item) => item.list_id !== listId && validIds.has(item.list_id));
+
+      this._write(STORAGE_KEYS.TODO_LISTS, nextLists);
+      this._write(STORAGE_KEYS.TODO_ITEMS, remainingItems);
+      return { list: target, items: removedItems };
+    });
+  }
+
+  async getTodoItems(listId = null) {
+    const lists = await this.getTodoLists();
+    const validIds = new Set(lists.map((l) => l.id));
+    const items = normalizeTodoItems(this._read(STORAGE_KEYS.TODO_ITEMS, []), validIds);
+    const filtered = listId ? items.filter((item) => item.list_id === listId) : items;
+    return filtered.sort((a, b) => {
+      if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
+      if (!a.completed) {
+        return String(b.created_at).localeCompare(String(a.created_at));
+      }
+      return String(b.completed_at || b.updated_at).localeCompare(String(a.completed_at || a.updated_at));
+    });
+  }
+
+  async saveTodoItem(item) {
+    return this.commitAtomic(async () => {
+      const lists = await this.getTodoLists();
+      const validIds = new Set(lists.map((l) => l.id));
+      const targetListId = validIds.has(item?.list_id) ? item.list_id : DEFAULT_TODO_LIST_ID;
+      const record = createTodoItem({ ...item, list_id: targetListId, updated_at: nowISO() });
+
+      const allItems = normalizeTodoItems(this._read(STORAGE_KEYS.TODO_ITEMS, []), validIds);
+      const idx = allItems.findIndex((existing) => existing.id === record.id);
+      if (idx >= 0) {
+        allItems[idx] = { ...allItems[idx], ...record };
+      } else {
+        allItems.unshift(record);
+      }
+
+      this._write(STORAGE_KEYS.TODO_ITEMS, allItems);
+      return record;
+    });
+  }
+
+  async toggleTodoItem(id) {
+    return this.commitAtomic(async () => {
+      const lists = await this.getTodoLists();
+      const validIds = new Set(lists.map((l) => l.id));
+      const allItems = normalizeTodoItems(this._read(STORAGE_KEYS.TODO_ITEMS, []), validIds);
+      const idx = allItems.findIndex((item) => item.id === id);
+      if (idx < 0) {
+        throw new Error('Tarefa não encontrada.');
+      }
+
+      const current = allItems[idx];
+      const nextCompleted = !current.completed;
+      const now = nowISO();
+      const updated = {
+        ...current,
+        completed: nextCompleted,
+        completed_at: nextCompleted ? now : null,
+        updated_at: now
+      };
+      allItems[idx] = updated;
+      this._write(STORAGE_KEYS.TODO_ITEMS, allItems);
+      return updated;
+    });
+  }
+
+  async deleteTodoItem(id) {
+    return this.commitAtomic(async () => {
+      const lists = await this.getTodoLists();
+      const validIds = new Set(lists.map((l) => l.id));
+      const allItems = normalizeTodoItems(this._read(STORAGE_KEYS.TODO_ITEMS, []), validIds);
+      const removed = allItems.find((item) => item.id === id) || null;
+      if (!removed) return null;
+
+      const remaining = allItems.filter((item) => item.id !== id);
+      this._write(STORAGE_KEYS.TODO_ITEMS, remaining);
+      return removed;
+    });
+  }
+
   async exportAll() {
     return {
-      version: 5,
+      version: 6,
       exported_at: nowISO(),
       categories: await this.getCategories(),
       events: await this.getEvents(),
@@ -388,7 +591,9 @@ export class LocalStorageAdapter extends StorageRepository {
       suppressed_recurrences: await this.getSuppressedRecurrences(),
       compensations: await this.getCompensationLogs(),
       settings: await this.getSettings(),
-      day_highlights: await this.getDayHighlights()
+      day_highlights: await this.getDayHighlights(),
+      todo_lists: await this.getTodoLists(),
+      todo_items: await this.getTodoItems()
     };
   }
 
@@ -445,6 +650,45 @@ export class LocalStorageAdapter extends StorageRepository {
       }
     }
 
+    const hasTodoLists = Array.isArray(payload.todo_lists);
+    const hasTodoItems = Array.isArray(payload.todo_items);
+    if (hasTodoLists && payload.todo_lists.length > 200) {
+      throw new Error('Arquivo de backup excede o limite de listas To-Do.');
+    }
+    if (hasTodoItems && payload.todo_items.length > 5000) {
+      throw new Error('Arquivo de backup excede o limite de tarefas To-Do.');
+    }
+
+    if (hasTodoLists) {
+      const seenListIds = new Set();
+      for (const l of payload.todo_lists) {
+        if (!l || typeof l.id !== 'string' || !l.id.trim() || typeof l.name !== 'string' || !l.name.trim()) {
+          throw new Error('Lista To-Do inválida no arquivo de backup.');
+        }
+        if (seenListIds.has(l.id)) {
+          throw new Error(`ID de lista To-Do duplicado no backup: ${l.id}`);
+        }
+        seenListIds.add(l.id);
+      }
+    }
+
+    if (hasTodoItems) {
+      const seenItemIds = new Set();
+      for (const it of payload.todo_items) {
+        if (!it || typeof it.id !== 'string' || !it.id.trim() || typeof it.title !== 'string' || !it.title.trim()) {
+          throw new Error('Tarefa To-Do inválida no arquivo de backup.');
+        }
+        if (seenItemIds.has(it.id)) {
+          throw new Error(`ID de tarefa To-Do duplicado no backup: ${it.id}`);
+        }
+        seenItemIds.add(it.id);
+      }
+    }
+
+    const normalizedTodoLists = ensureDefaultTodoList(hasTodoLists ? payload.todo_lists : []);
+    const validTodoListIds = new Set(normalizedTodoLists.map((l) => l.id));
+    const normalizedTodoItems = normalizeTodoItems(hasTodoItems ? payload.todo_items : [], validTodoListIds);
+
     return this.commitAtomic(async () => {
       this._write(STORAGE_KEYS.CATEGORIES, payload.categories);
       this._write(STORAGE_KEYS.EVENTS, normalizedEvents);
@@ -461,6 +705,8 @@ export class LocalStorageAdapter extends StorageRepository {
       } else {
         this._write(STORAGE_KEYS.DAY_HIGHLIGHTS, {});
       }
+      this._write(STORAGE_KEYS.TODO_LISTS, normalizedTodoLists);
+      this._write(STORAGE_KEYS.TODO_ITEMS, normalizedTodoItems);
     });
   }
 

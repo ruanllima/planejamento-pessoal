@@ -25,6 +25,15 @@ export class StorageRepository {
   async getDayHighlights() { throw new Error('Not implemented'); }
   async setDayHighlight(dateStr, highlight) { throw new Error('Not implemented'); }
 
+  async getTodoLists() { throw new Error('Not implemented'); }
+  async saveTodoList(list) { throw new Error('Not implemented'); }
+  async deleteTodoList(listId) { throw new Error('Not implemented'); }
+
+  async getTodoItems(listId = null) { throw new Error('Not implemented'); }
+  async saveTodoItem(item) { throw new Error('Not implemented'); }
+  async toggleTodoItem(id) { throw new Error('Not implemented'); }
+  async deleteTodoItem(id) { throw new Error('Not implemented'); }
+
   async exportAll() { throw new Error('Not implemented'); }
   async importAll(payload) { throw new Error('Not implemented'); }
   async clearAll() { throw new Error('Not implemented'); }

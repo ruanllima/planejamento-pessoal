@@ -1,0 +1,664 @@
+import { DEFAULT_TODO_LIST_ID, createTodoItem } from '../domain/entities.js';
+import { escapeHtml } from './domUtils.js';
+
+const ICONS = {
+  lists: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>`,
+  listItem: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>`,
+  send: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`,
+  check: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
+  trash: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`,
+  trashSmall: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+  close: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  chevron: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`
+};
+
+export class TodoView {
+  constructor({ container, repo, modal, onStateChange, showToast }) {
+    this.container = container;
+    this.repo = repo;
+    this.modal = modal;
+    this.onStateChange = onStateChange;
+    this.showToast = showToast;
+
+    this.activeListId = DEFAULT_TODO_LIST_ID;
+    this.drawerOpen = false;
+    this.completedExpanded = true;
+    this._shellMounted = false;
+    this._submitting = false;
+    this._listsCache = [];
+    this._allItemsCache = [];
+    this._vvHandler = null;
+  }
+
+  async render() {
+    this._ensureShell();
+
+    const [lists, allItems] = await Promise.all([
+      this.repo.getTodoLists(),
+      this.repo.getTodoItems()
+    ]);
+
+    this._listsCache = lists;
+    this._allItemsCache = allItems;
+
+    if (!lists.some((l) => l.id === this.activeListId)) {
+      this.activeListId = lists[0]?.id || DEFAULT_TODO_LIST_ID;
+    }
+
+    const activeList = lists.find((l) => l.id === this.activeListId) || lists[0];
+    const listItems = allItems.filter((item) => item.list_id === activeList.id);
+    const pendingItems = listItems.filter((item) => !item.completed);
+    const completedItems = listItems.filter((item) => item.completed);
+
+    this._renderHeader(activeList, pendingItems.length, completedItems.length);
+    this._renderLists(pendingItems, completedItems);
+    this._renderDrawerLists(lists, allItems);
+    this._syncDrawerState();
+    this._syncSubmitButtonState();
+  }
+
+  _ensureShell() {
+    if (this._shellMounted && this.container.querySelector('.todo-view-shell')) return;
+    this._shellMounted = true;
+
+    this.container.innerHTML = `
+      <div class="todo-view-shell">
+        <header class="todo-header">
+          <div class="todo-header-title-wrap">
+            <h1 class="view-title todo-list-title" id="todo-current-list-title">Tarefas</h1>
+            <span class="todo-list-count" id="todo-current-list-count"></span>
+          </div>
+        </header>
+
+        <div class="todo-scroll-area" id="todo-scroll-area">
+          <div class="todo-items-list" id="todo-active-list"></div>
+
+          <section class="todo-completed-section hidden" id="todo-completed-section" aria-label="Tarefas concluídas">
+            <button
+              type="button"
+              class="todo-completed-toggle"
+              id="todo-completed-toggle"
+              aria-expanded="true"
+              aria-controls="todo-completed-list"
+            >
+              <span class="todo-completed-chevron" aria-hidden="true">${ICONS.chevron}</span>
+              <span id="todo-completed-label">Concluídas · 0</span>
+            </button>
+            <div class="todo-items-list todo-completed-list" id="todo-completed-list"></div>
+          </section>
+
+          <div class="todo-empty-state hidden" id="todo-empty-state">
+            <p class="empty-state-title">Nenhuma tarefa nesta lista</p>
+            <p class="empty-state-desc">Digite abaixo para adicionar sua primeira tarefa rapidamente.</p>
+          </div>
+        </div>
+
+        <div class="todo-composer-bar" id="todo-composer-bar">
+          <button
+            type="button"
+            class="todo-drawer-trigger"
+            id="todo-drawer-trigger"
+            aria-label="Abrir listas de tarefas"
+            aria-expanded="false"
+            aria-controls="todo-drawer"
+          >
+            ${ICONS.lists}
+          </button>
+
+          <form class="todo-composer-form" id="todo-composer-form">
+            <input
+              type="text"
+              class="todo-composer-input"
+              id="todo-new-input"
+              maxlength="240"
+              autocomplete="off"
+              enterkeyhint="done"
+              placeholder="Adicionar tarefa..."
+              aria-label="Nova tarefa"
+            />
+            <button
+              type="submit"
+              class="todo-composer-submit"
+              id="todo-composer-submit"
+              aria-label="Adicionar tarefa"
+              disabled
+            >
+              ${ICONS.send}
+            </button>
+          </form>
+        </div>
+
+        <div class="todo-drawer-backdrop hidden" id="todo-drawer-backdrop" aria-hidden="true"></div>
+        <aside class="todo-drawer" id="todo-drawer" aria-label="Listas de tarefas" aria-hidden="true" inert>
+          <div class="todo-drawer-header">
+            <h2 class="todo-drawer-title">Minhas Listas</h2>
+            <button type="button" class="btn-icon todo-drawer-close" id="todo-drawer-close" aria-label="Fechar menu de listas">
+              ${ICONS.close}
+            </button>
+          </div>
+          <div class="todo-drawer-list" id="todo-drawer-list"></div>
+          <div class="todo-drawer-footer">
+            <button type="button" class="btn btn-primary w-full" id="todo-new-list-btn">+ Nova Lista</button>
+          </div>
+        </aside>
+      </div>
+    `;
+
+    this._bindShellEvents();
+  }
+
+  _bindShellEvents() {
+    const input = this.container.querySelector('#todo-new-input');
+    const form = this.container.querySelector('#todo-composer-form');
+    const triggerBtn = this.container.querySelector('#todo-drawer-trigger');
+    const backdrop = this.container.querySelector('#todo-drawer-backdrop');
+    const closeDrawerBtn = this.container.querySelector('#todo-drawer-close');
+    const newListBtn = this.container.querySelector('#todo-new-list-btn');
+    const completedToggle = this.container.querySelector('#todo-completed-toggle');
+
+    input.addEventListener('input', () => this._syncSubmitButtonState());
+
+    input.addEventListener('focus', () => {
+      this._updateKeyboardViewport();
+    });
+
+    input.addEventListener('blur', () => {
+      setTimeout(() => this._updateKeyboardViewport(), 80);
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (this._submitting) return;
+      const rawTitle = input.value.trim();
+      if (!rawTitle) return;
+
+      this._submitting = true;
+      try {
+        const item = createTodoItem({
+          list_id: this.activeListId,
+          title: rawTitle
+        });
+        await this.repo.saveTodoItem(item);
+        input.value = '';
+        this._syncSubmitButtonState();
+        await this.render();
+        const scrollArea = this.container.querySelector('#todo-scroll-area');
+        if (scrollArea) scrollArea.scrollTop = 0;
+        input.focus({ preventScroll: true });
+      } catch (err) {
+        this.showToast(err?.message || 'Não foi possível criar a tarefa.');
+      } finally {
+        this._submitting = false;
+      }
+    });
+
+    triggerBtn.addEventListener('click', () => {
+      if (this.drawerOpen) this.closeDrawer();
+      else this.openDrawer();
+    });
+
+    backdrop.addEventListener('click', () => this.closeDrawer());
+    closeDrawerBtn.addEventListener('click', () => this.closeDrawer());
+
+    newListBtn.addEventListener('click', () => {
+      this._openNewListModal();
+    });
+
+    completedToggle.addEventListener('click', () => {
+      this.completedExpanded = !this.completedExpanded;
+      this._syncCompletedAccordion();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.drawerOpen && !document.body.classList.contains('modal-open')) {
+        this.closeDrawer();
+      }
+    });
+
+    if (window.visualViewport && !this._vvHandler) {
+      this._vvHandler = () => this._updateKeyboardViewport();
+      window.visualViewport.addEventListener('resize', this._vvHandler, { passive: true });
+      window.visualViewport.addEventListener('scroll', this._vvHandler, { passive: true });
+    }
+  }
+
+  _updateKeyboardViewport() {
+    const shell = this.container.querySelector('.todo-view-shell');
+    const input = this.container.querySelector('#todo-new-input');
+    if (!shell) return;
+
+    const isTodoVisible = !this.container.classList.contains('hidden');
+    if (!isTodoVisible) {
+      shell.style.setProperty('--todo-keyboard-offset', '0px');
+      document.body.classList.remove('todo-keyboard-open');
+      return;
+    }
+
+    const vv = window.visualViewport;
+    let keyboardOffset = 0;
+    if (vv) {
+      keyboardOffset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    }
+
+    const isInputFocused = document.activeElement === input;
+    const isKeyboardOpen = keyboardOffset > 120 || (isInputFocused && window.innerWidth < 840 && keyboardOffset > 40);
+
+    shell.style.setProperty('--todo-keyboard-offset', `${Math.round(keyboardOffset)}px`);
+    document.body.classList.toggle('todo-keyboard-open', isKeyboardOpen);
+  }
+
+  _syncSubmitButtonState() {
+    const input = this.container.querySelector('#todo-new-input');
+    const submitBtn = this.container.querySelector('#todo-composer-submit');
+    if (!input || !submitBtn) return;
+    const hasText = input.value.trim().length > 0;
+    submitBtn.disabled = !hasText;
+  }
+
+  openDrawer() {
+    this.container.querySelector('#todo-new-input')?.blur();
+    this.drawerOpen = true;
+    this._syncDrawerState();
+    const closeBtn = this.container.querySelector('#todo-drawer-close');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
+
+  closeDrawer() {
+    if (!this.drawerOpen) return;
+    this.drawerOpen = false;
+    this._syncDrawerState();
+  }
+
+  _syncDrawerState() {
+    const drawer = this.container.querySelector('#todo-drawer');
+    const backdrop = this.container.querySelector('#todo-drawer-backdrop');
+    const trigger = this.container.querySelector('#todo-drawer-trigger');
+    if (!drawer || !backdrop || !trigger) return;
+
+    drawer.classList.toggle('is-open', this.drawerOpen);
+    drawer.setAttribute('aria-hidden', String(!this.drawerOpen));
+    drawer.inert = !this.drawerOpen;
+
+    backdrop.classList.toggle('hidden', !this.drawerOpen);
+    backdrop.classList.toggle('is-open', this.drawerOpen);
+    backdrop.setAttribute('aria-hidden', String(!this.drawerOpen));
+
+    trigger.setAttribute('aria-expanded', String(this.drawerOpen));
+  }
+
+  _renderHeader(activeList, pendingCount, completedCount) {
+    const titleEl = this.container.querySelector('#todo-current-list-title');
+    const countEl = this.container.querySelector('#todo-current-list-count');
+    if (titleEl) {
+      titleEl.textContent = activeList ? activeList.name : 'Tarefas';
+    }
+    if (countEl) {
+      const total = pendingCount + completedCount;
+      countEl.textContent = total > 0 ? `${pendingCount} pendente${pendingCount === 1 ? '' : 's'}` : '';
+    }
+  }
+
+  _renderLists(pendingItems, completedItems) {
+    const activeListEl = this.container.querySelector('#todo-active-list');
+    const completedSectionEl = this.container.querySelector('#todo-completed-section');
+    const completedListEl = this.container.querySelector('#todo-completed-list');
+    const completedLabelEl = this.container.querySelector('#todo-completed-label');
+    const emptyEl = this.container.querySelector('#todo-empty-state');
+
+    if (!activeListEl || !completedSectionEl || !completedListEl || !emptyEl) return;
+
+    activeListEl.innerHTML = '';
+    completedListEl.innerHTML = '';
+
+    for (const item of pendingItems) {
+      activeListEl.appendChild(this._buildTodoRow(item));
+    }
+
+    if (completedItems.length > 0) {
+      completedSectionEl.classList.remove('hidden');
+      if (completedLabelEl) {
+        completedLabelEl.textContent = `Concluídas · ${completedItems.length}`;
+      }
+      for (const item of completedItems) {
+        completedListEl.appendChild(this._buildTodoRow(item));
+      }
+      this._syncCompletedAccordion();
+    } else {
+      completedSectionEl.classList.add('hidden');
+    }
+
+    const isTotallyEmpty = pendingItems.length === 0 && completedItems.length === 0;
+    emptyEl.classList.toggle('hidden', !isTotallyEmpty);
+  }
+
+  _syncCompletedAccordion() {
+    const toggle = this.container.querySelector('#todo-completed-toggle');
+    const list = this.container.querySelector('#todo-completed-list');
+    if (!toggle || !list) return;
+    toggle.setAttribute('aria-expanded', String(this.completedExpanded));
+    toggle.classList.toggle('is-collapsed', !this.completedExpanded);
+    list.classList.toggle('hidden', !this.completedExpanded);
+  }
+
+  _buildTodoRow(item) {
+    const shell = document.createElement('div');
+    shell.className = `todo-swipe-shell ${item.completed ? 'is-completed' : ''}`;
+    shell.dataset.todoId = item.id;
+
+    shell.innerHTML = `
+      <div class="todo-swipe-bg" aria-hidden="true">
+        <span class="todo-swipe-icon is-left">${ICONS.trash}</span>
+        <span class="todo-swipe-icon is-right">${ICONS.trash}</span>
+      </div>
+      <div class="todo-item-card" tabindex="0">
+        <span class="todo-item-title">${escapeHtml(item.title)}</span>
+        <button
+          type="button"
+          class="todo-check-btn ${item.completed ? 'is-checked' : ''}"
+          role="checkbox"
+          aria-checked="${item.completed}"
+          aria-label="Marcar '${escapeHtml(item.title)}' como ${item.completed ? 'pendente' : 'concluída'}"
+        >
+          <span class="todo-check-circle">${item.completed ? ICONS.check : ''}</span>
+        </button>
+      </div>
+    `;
+
+    const card = shell.querySelector('.todo-item-card');
+    const checkBtn = shell.querySelector('.todo-check-btn');
+
+    checkBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    checkBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await this.repo.toggleTodoItem(item.id);
+      await this.render();
+    });
+
+    card.addEventListener('keydown', async (e) => {
+      if (e.key === 'Delete') {
+        e.preventDefault();
+        await this._animateAndDelete(shell, card, item, 1);
+      }
+    });
+
+    this._bindSwipeToDelete(shell, card, item);
+    return shell;
+  }
+
+  _bindSwipeToDelete(shell, card, item) {
+    const bg = shell.querySelector('.todo-swipe-bg');
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let prevX = 0;
+    let lastTime = 0;
+    let prevTime = 0;
+    let lockedAxis = null;
+    let activePointerId = null;
+    let armedNotified = false;
+    let deleting = false;
+
+    const resetCard = () => {
+      shell.classList.remove('is-swiping', 'is-swiping-left', 'is-swiping-right', 'is-armed');
+      card.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      card.style.transform = 'translate3d(0, 0, 0)';
+      if (bg) {
+        bg.style.transition = 'opacity 200ms ease';
+        bg.style.opacity = '0';
+      }
+      armedNotified = false;
+    };
+
+    card.addEventListener('pointerdown', (e) => {
+      if (deleting) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('.todo-check-btn')) return;
+
+      activePointerId = e.pointerId;
+      const now = performance.now();
+      startX = e.clientX;
+      startY = e.clientY;
+      lastX = e.clientX;
+      prevX = e.clientX;
+      lastTime = now;
+      prevTime = now;
+      lockedAxis = null;
+      armedNotified = false;
+    });
+
+    card.addEventListener('pointermove', (e) => {
+      if (deleting || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (lockedAxis === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) >= Math.abs(dx) * 0.9) {
+          lockedAxis = 'y';
+          activePointerId = null;
+          return;
+        }
+        lockedAxis = 'x';
+        card.setPointerCapture?.(e.pointerId);
+        shell.classList.add('is-swiping');
+      }
+
+      if (lockedAxis !== 'x') return;
+
+      const now = performance.now();
+      if (now - lastTime >= 16) {
+        prevX = lastX;
+        prevTime = lastTime;
+        lastX = e.clientX;
+        lastTime = now;
+      } else {
+        lastX = e.clientX;
+      }
+
+      const cardWidth = Math.max(card.offsetWidth, 240);
+      const threshold = Math.min(108, cardWidth * 0.33);
+      const absDx = Math.abs(dx);
+      const progress = Math.min(1, absDx / threshold);
+
+      card.style.transition = 'none';
+      card.style.transform = `translate3d(${dx}px, 0, 0)`;
+
+      shell.classList.toggle('is-swiping-left', dx < 0);
+      shell.classList.toggle('is-swiping-right', dx > 0);
+      if (bg) {
+        bg.style.transition = 'none';
+        bg.style.opacity = String(Math.max(0.25, progress));
+      }
+
+      const isArmed = absDx >= threshold;
+      shell.classList.toggle('is-armed', isArmed);
+      if (isArmed && !armedNotified) {
+        armedNotified = true;
+        if (navigator.vibrate) {
+          try {
+            navigator.vibrate(10);
+          } catch (_) {
+            // Vibração opcional não suportada
+          }
+        }
+      } else if (!isArmed) {
+        armedNotified = false;
+      }
+    });
+
+    const finishGesture = async (e) => {
+      if (deleting || e.pointerId !== activePointerId) return;
+      const axis = lockedAxis;
+      const dx = lastX - startX;
+      const dt = Math.max(16, performance.now() - prevTime);
+      const velocity = (lastX - prevX) / dt;
+      activePointerId = null;
+      lockedAxis = null;
+
+      if (axis !== 'x') return;
+
+      const cardWidth = Math.max(card.offsetWidth, 240);
+      const threshold = Math.min(108, cardWidth * 0.33);
+      const draggedPast = Math.abs(dx) >= threshold && velocity * dx >= -0.18;
+      const quickFlick = Math.abs(dx) > 46 && Math.abs(velocity) > 0.45 && Math.sign(velocity) === Math.sign(dx);
+
+      if (draggedPast || quickFlick) {
+        deleting = true;
+        await this._animateAndDelete(shell, card, item, dx < 0 ? -1 : 1);
+      } else {
+        resetCard();
+      }
+    };
+
+    card.addEventListener('pointerup', finishGesture);
+    card.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      lockedAxis = null;
+      if (!deleting) resetCard();
+    });
+  }
+
+  async _animateAndDelete(shell, card, item, direction = 1) {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced) {
+      const bg = shell.querySelector('.todo-swipe-bg');
+      if (bg) bg.style.opacity = '1';
+      shell.classList.add('is-swiping', direction < 0 ? 'is-swiping-left' : 'is-swiping-right', 'is-armed');
+      card.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+      card.style.transform = `translate3d(${direction * 108}%, 0, 0)`;
+
+      await new Promise((r) => setTimeout(r, 180));
+      const h = shell.offsetHeight;
+      shell.style.maxHeight = `${h}px`;
+      void shell.offsetHeight;
+      shell.classList.add('is-collapsing');
+      shell.style.maxHeight = '0px';
+      await new Promise((r) => setTimeout(r, 180));
+    }
+
+    const removed = await this.repo.deleteTodoItem(item.id);
+    await this.render();
+
+    if (removed) {
+      this.showToast('Tarefa excluída.', 'Desfazer', async () => {
+        await this.repo.saveTodoItem(removed);
+        await this.render();
+      });
+    }
+  }
+
+  _renderDrawerLists(lists, allItems) {
+    const listContainer = this.container.querySelector('#todo-drawer-list');
+    if (!listContainer) return;
+    listContainer.innerHTML = '';
+
+    for (const list of lists) {
+      const pendingCount = allItems.filter((i) => i.list_id === list.id && !i.completed).length;
+      const isActive = list.id === this.activeListId;
+
+      const row = document.createElement('div');
+      row.className = `todo-drawer-row ${isActive ? 'is-active' : ''}`;
+
+      const selectBtn = document.createElement('button');
+      selectBtn.type = 'button';
+      selectBtn.className = 'todo-drawer-item';
+      selectBtn.setAttribute('aria-current', isActive ? 'true' : 'false');
+      selectBtn.innerHTML = `
+        <span class="todo-drawer-item-icon">${ICONS.listItem}</span>
+        <span class="todo-drawer-item-name">${escapeHtml(list.name)}</span>
+        <span class="todo-drawer-item-count">${pendingCount > 0 ? pendingCount : ''}</span>
+      `;
+      selectBtn.addEventListener('click', async () => {
+        this.activeListId = list.id;
+        this.closeDrawer();
+        await this.render();
+      });
+      row.appendChild(selectBtn);
+
+      if (!list.is_default && list.id !== DEFAULT_TODO_LIST_ID && lists.length > 1) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'todo-drawer-del-btn';
+        delBtn.setAttribute('aria-label', `Excluir lista ${list.name}`);
+        delBtn.title = 'Excluir lista';
+        delBtn.innerHTML = ICONS.trashSmall;
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const countInList = allItems.filter((i) => i.list_id === list.id).length;
+          this._confirmDeleteListModal(list, countInList);
+        });
+        row.appendChild(delBtn);
+      }
+
+      listContainer.appendChild(row);
+    }
+  }
+
+  _openNewListModal() {
+    const form = document.createElement('form');
+    form.className = 'form-grid';
+    form.innerHTML = `
+      <div class="field-group">
+        <label class="field-label" for="todo-new-list-name">Nome da Lista</label>
+        <input class="input-control" id="todo-new-list-name" type="text" required maxlength="80" placeholder="Ex: Mercado, Estudos, Casa" />
+      </div>
+      <div class="modal-footer-actions">
+        <button type="button" class="btn btn-secondary flex-1" id="todo-list-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary flex-1">Criar lista</button>
+      </div>
+    `;
+
+    form.querySelector('#todo-list-cancel').addEventListener('click', () => this.modal.close());
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameInput = form.querySelector('#todo-new-list-name');
+      const name = nameInput.value.trim();
+      if (!name) return;
+
+      try {
+        const created = await this.repo.saveTodoList({ name });
+        this.activeListId = created.id;
+        this.modal.close();
+        this.closeDrawer();
+        this.showToast(`Lista "${created.name}" criada.`);
+        await this.render();
+      } catch (err) {
+        this.showToast(err?.message || 'Não foi possível criar a lista.');
+      }
+    });
+
+    this.modal.open('Nova Lista de Tarefas', form);
+  }
+
+  _confirmDeleteListModal(list, itemCount) {
+    const wrap = document.createElement('div');
+    wrap.className = 'form-grid';
+    wrap.innerHTML = `
+      <p class="modal-text-body">
+        Deseja excluir a lista <strong>${escapeHtml(list.name)}</strong>${itemCount > 0 ? ` e suas <strong>${itemCount}</strong> tarefa(s)` : ''}?
+      </p>
+      <div class="modal-footer-actions">
+        <button type="button" class="btn btn-secondary flex-1" id="todo-del-list-cancel">Cancelar</button>
+        <button type="button" class="btn btn-danger flex-1" id="todo-del-list-confirm">Excluir</button>
+      </div>
+    `;
+
+    wrap.querySelector('#todo-del-list-cancel').addEventListener('click', () => this.modal.close());
+    wrap.querySelector('#todo-del-list-confirm').addEventListener('click', async () => {
+      try {
+        await this.repo.deleteTodoList(list.id);
+        if (this.activeListId === list.id) {
+          this.activeListId = DEFAULT_TODO_LIST_ID;
+        }
+        this.modal.close();
+        this.showToast('Lista excluída.');
+        await this.render();
+      } catch (err) {
+        this.showToast(err?.message || 'Não foi possível excluir a lista.');
+      }
+    });
+
+    this.modal.open('Excluir Lista', wrap);
+  }
+}

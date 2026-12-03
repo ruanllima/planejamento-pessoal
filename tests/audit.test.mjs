@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createCategory, createEvent, EVENT_STATUS } from '../js/domain/entities.js';
+import { DEFAULT_TODO_LIST_ID, createCategory, createEvent, createTodoItem, EVENT_STATUS } from '../js/domain/entities.js';
 import { isEventInFuture, isSlotOccupying, validateEventInput, validateCategoryInput } from '../js/domain/DateUtils.js';
 import { StatusLifecycleService } from '../js/services/StatusLifecycleService.js';
 import { CompensationEngine } from '../js/services/CompensationEngine.js';
@@ -237,5 +237,80 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     await repo.deleteEvent(ev.id);
     const created3 = await recService.ensureEventsForRange(['2026-11-29']);
     assert.equal(created3, 0);
+  });
+
+  it('TODO-01: listas To-Do garantem padrao, validam duplicidade e excluem em cascata atomica', async () => {
+    const initialLists = await repo.getTodoLists();
+    assert.equal(initialLists.length, 1);
+    assert.equal(initialLists[0].id, DEFAULT_TODO_LIST_ID);
+    assert.equal(initialLists[0].is_default, true);
+
+    await assert.rejects(() => repo.saveTodoList({ name: '   ' }), /vazio/i);
+    const market = await repo.saveTodoList({ name: 'Mercado' });
+    await assert.rejects(() => repo.saveTodoList({ name: 'mercado' }), /já existe/i);
+
+    await repo.saveTodoItem(createTodoItem({ list_id: DEFAULT_TODO_LIST_ID, title: 'Ficar na padrao' }));
+    await repo.saveTodoItem(createTodoItem({ list_id: market.id, title: 'Comprar cafe' }));
+
+    await assert.rejects(() => repo.deleteTodoList(DEFAULT_TODO_LIST_ID), /padrão/i);
+    await repo.deleteTodoList(market.id);
+
+    const listsAfter = await repo.getTodoLists();
+    assert.equal(listsAfter.length, 1);
+    const itemsAfter = await repo.getTodoItems();
+    assert.equal(itemsAfter.length, 1);
+    assert.equal(itemsAfter[0].title, 'Ficar na padrao');
+  });
+
+  it('TODO-02: itens To-Do alternam conclusao com timestamp e suportam exclusao com retorno para undo', async () => {
+    await assert.rejects(() => repo.saveTodoItem({ list_id: DEFAULT_TODO_LIST_ID, title: ' ' }), /vazio/i);
+
+    const created = await repo.saveTodoItem(createTodoItem({ list_id: DEFAULT_TODO_LIST_ID, title: 'Revisar PR' }));
+    assert.equal(created.completed, false);
+    assert.equal(created.completed_at, null);
+
+    const checked = await repo.toggleTodoItem(created.id);
+    assert.equal(checked.completed, true);
+    assert.ok(checked.completed_at);
+
+    const unchecked = await repo.toggleTodoItem(created.id);
+    assert.equal(unchecked.completed, false);
+    assert.equal(unchecked.completed_at, null);
+
+    const removed = await repo.deleteTodoItem(created.id);
+    assert.equal(removed.id, created.id);
+    assert.equal((await repo.getTodoItems(DEFAULT_TODO_LIST_ID)).length, 0);
+  });
+
+  it('TODO-03: exportAll/importAll preservam listas e tarefas To-Do e aceitam backups legados', async () => {
+    const customList = await repo.saveTodoList({ name: 'Estudos' });
+    const todo = await repo.saveTodoItem(createTodoItem({ list_id: customList.id, title: 'Ler artigo' }));
+
+    const exported = await repo.exportAll();
+    assert.equal(exported.version, 6);
+    assert.equal(exported.todo_lists.length, 2);
+    assert.equal(exported.todo_items.length, 1);
+
+    await repo.clearAll();
+    await repo.importAll(exported);
+    const lists = await repo.getTodoLists();
+    const items = await repo.getTodoItems(customList.id);
+    assert.equal(lists.length, 2);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].id, todo.id);
+
+    const legacyBackup = {
+      version: 5,
+      categories: exported.categories,
+      events: exported.events,
+      recurrences: exported.recurrences,
+      suppressed_recurrences: exported.suppressed_recurrences,
+      compensations: exported.compensations,
+      settings: exported.settings,
+      day_highlights: exported.day_highlights
+    };
+    await repo.importAll(legacyBackup);
+    assert.equal((await repo.getTodoLists()).length, 1);
+    assert.equal((await repo.getTodoItems()).length, 0);
   });
 });

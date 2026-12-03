@@ -108,18 +108,20 @@ function hsvToHex(h, s, v) {
 }
 
 export class SettingsView {
-  constructor({ container, repo, modal, onStateChange, showToast }) {
+  constructor({ container, repo, modal, onStateChange, showToast, onOpenRecurrences = null }) {
     this.container = container;
     this.repo = repo;
     this.modal = modal;
     this.onStateChange = onStateChange;
     this.showToast = showToast;
+    this.onOpenRecurrences = onOpenRecurrences;
   }
 
   async render() {
-    const [categories, settings] = await Promise.all([
+    const [categories, settings, recurrences] = await Promise.all([
       this.repo.getCategories(),
-      this.repo.getSettings()
+      this.repo.getSettings(),
+      this.repo.getRecurrences()
     ]);
 
     const globalCategories = categories.filter((c) => Boolean(c.in_global_list));
@@ -154,6 +156,21 @@ export class SettingsView {
           </div>
         </div>
       </div>
+
+      <button type="button" class="panel-card settings-nav-row" id="btn-open-recurrences">
+        <div class="settings-nav-row-left">
+          <span class="settings-nav-icon" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          </span>
+          <div>
+            <span class="settings-nav-title">Recorrências</span>
+            <span class="settings-nav-subtitle">${recurrences.length} ${recurrences.length === 1 ? 'regra ativa' : 'regras ativas'}</span>
+          </div>
+        </div>
+        <svg class="settings-nav-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
 
       <div class="panel-card">
         <h2 class="field-label" style="margin-bottom:4px;">Destaques do Calendário</h2>
@@ -303,6 +320,11 @@ export class SettingsView {
         }
       });
     });
+
+    const openRecBtn = this.container.querySelector('#btn-open-recurrences');
+    if (openRecBtn && typeof this.onOpenRecurrences === 'function') {
+      openRecBtn.addEventListener('click', () => this.onOpenRecurrences());
+    }
 
     const addGlobalBtn = this.container.querySelector('#btn-add-to-global');
     if (addGlobalBtn) {

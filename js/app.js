@@ -6,6 +6,7 @@ import { AgendaView } from './ui/AgendaView.js';
 import { CompensationsView } from './ui/CompensationsView.js';
 import { RecurrencesView } from './ui/RecurrencesView.js';
 import { SettingsView } from './ui/SettingsView.js';
+import { TodoView } from './ui/TodoView.js';
 import { ModalManager } from './ui/ModalManager.js';
 import { ToastManager } from './ui/ToastManager.js';
 
@@ -19,6 +20,7 @@ class RitmApp {
     this.modal = new ModalManager();
     this.toast = new ToastManager();
     this.activeTab = 'agenda';
+    this.settingsSubpage = null;
 
     const onStateChange = () => this.refreshAll();
     const showToast = (msg, actionLabel = null, onAction = null) =>
@@ -48,11 +50,21 @@ class RitmApp {
       repo: this.repo,
       modal: this.modal,
       onStateChange,
-      showToast
+      showToast,
+      onBackToSettings: () => this.openSettingsSubpage(null)
     });
 
     this.settingsView = new SettingsView({
       container: document.getElementById('view-settings'),
+      repo: this.repo,
+      modal: this.modal,
+      onStateChange,
+      showToast,
+      onOpenRecurrences: () => this.openSettingsSubpage('recurrences')
+    });
+
+    this.todoView = new TodoView({
+      container: document.getElementById('view-todo'),
       repo: this.repo,
       modal: this.modal,
       onStateChange,
@@ -138,44 +150,74 @@ class RitmApp {
             }
           }
         }
+        if (targetTab === 'settings') {
+          this.settingsSubpage = null;
+        }
         this.switchTab(targetTab);
       });
     });
   }
 
-  switchTab(tabName) {
-    this.activeTab = tabName;
-    this._syncNavActiveState();
+  openSettingsSubpage(subpage = null) {
+    this.activeTab = 'settings';
+    this.settingsSubpage = subpage;
+    this._syncVisibleSection();
+    this.refreshAll();
+  }
+
+  _syncVisibleSection() {
+    const activeSectionId =
+      this.activeTab === 'settings' && this.settingsSubpage === 'recurrences'
+        ? 'view-recurrences'
+        : `view-${this.activeTab}`;
 
     const mainEl = document.getElementById('app-main');
     if (mainEl) {
-      mainEl.classList.toggle('has-agenda-header', tabName === 'agenda');
+      mainEl.classList.toggle('has-agenda-header', this.activeTab === 'agenda');
+      mainEl.classList.toggle('is-todo-view', this.activeTab === 'todo');
     }
+    document.body.classList.toggle('is-todo-active', this.activeTab === 'todo');
 
     document.querySelectorAll('.view-section').forEach((sec) => {
-      sec.classList.toggle('hidden', sec.id !== `view-${tabName}`);
-      sec.classList.toggle('active', sec.id === `view-${tabName}`);
+      sec.classList.toggle('hidden', sec.id !== activeSectionId);
+      sec.classList.toggle('active', sec.id === activeSectionId);
     });
+  }
 
+  switchTab(tabName) {
+    this.activeTab = tabName;
+    if (tabName !== 'settings') {
+      this.settingsSubpage = null;
+    }
+    if (tabName !== 'todo') {
+      this.todoView?.closeDrawer?.();
+      document.body.classList.remove('todo-keyboard-open');
+    } else {
+      window.scrollTo(0, 0);
+    }
+
+    this._syncNavActiveState();
+    this._syncVisibleSection();
     this.refreshAll();
   }
 
   async refreshAll() {
     this._syncNavActiveState();
-    const mainEl = document.getElementById('app-main');
-    if (mainEl) {
-      mainEl.classList.toggle('has-agenda-header', this.activeTab === 'agenda');
-    }
+    this._syncVisibleSection();
     await this._updateCompensationBadge();
 
     if (this.activeTab === 'agenda') {
       await this.agendaView.render();
     } else if (this.activeTab === 'compensations') {
       await this.compensationsView.render(this.agendaView.anchorDate);
-    } else if (this.activeTab === 'recurrences') {
-      await this.recurrencesView.render();
+    } else if (this.activeTab === 'todo') {
+      await this.todoView.render();
     } else if (this.activeTab === 'settings') {
-      await this.settingsView.render();
+      if (this.settingsSubpage === 'recurrences') {
+        await this.recurrencesView.render();
+      } else {
+        await this.settingsView.render();
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ritm-v2.1.0-ui-controls';
+const CACHE_NAME = 'ritm-v2.2.0-todo';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,8 @@ const STATIC_ASSETS = [
   './js/ui/CompensationsView.js',
   './js/ui/RecurrencesView.js',
   './js/ui/SettingsView.js',
+  './js/ui/TodoView.js',
+  './js/ui/domUtils.js',
   './js/ui/ModalManager.js',
   './js/ui/ToastManager.js',
   './icons/icon-192.svg',

@@ -16,6 +16,53 @@ export const EVENT_STATUS = Object.freeze({
   FAILED: 'nao_realizado'
 });
 
+export const DEFAULT_TODO_LIST_ID = 'default-tasks';
+
+export function createTodoList({
+  id = generateUUID(),
+  name,
+  is_default = false,
+  created_at = nowISO(),
+  updated_at = nowISO()
+}) {
+  const cleanName = String(name ?? '').trim().slice(0, 80);
+  if (!cleanName) {
+    throw new Error('O nome da lista não pode estar vazio.');
+  }
+  return {
+    id,
+    name: cleanName,
+    is_default: Boolean(is_default),
+    created_at,
+    updated_at
+  };
+}
+
+export function createTodoItem({
+  id = generateUUID(),
+  list_id = DEFAULT_TODO_LIST_ID,
+  title,
+  completed = false,
+  completed_at = null,
+  created_at = nowISO(),
+  updated_at = nowISO()
+}) {
+  const cleanTitle = String(title ?? '').trim().slice(0, 240);
+  if (!cleanTitle) {
+    throw new Error('O título da tarefa não pode estar vazio.');
+  }
+  const isDone = Boolean(completed);
+  return {
+    id,
+    list_id: String(list_id || DEFAULT_TODO_LIST_ID),
+    title: cleanTitle,
+    completed: isDone,
+    completed_at: isDone ? (completed_at || nowISO()) : null,
+    created_at,
+    updated_at
+  };
+}
+
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();
