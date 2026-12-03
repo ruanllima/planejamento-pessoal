@@ -651,14 +651,21 @@ export class AgendaView {
               const colsHtml = SHIFT_ORDER.map((shiftId) => {
                 const shiftMeta = SHIFTS[shiftId.toUpperCase()];
                 const ev = dayEvents.find((e) => e.shift === shiftId);
-                if (!ev) {
-                  return `<span class="month-summary-slot is-empty" aria-hidden="true"></span>`;
-                }
+                if (!ev) return '';
                 const cat = catMap.get(ev.category_id);
                 const color = cat ? cat.color : '#64748B';
                 const cleanTitle = ev.title.replace(/\s*\(Compensação\)/gi, '').trim();
                 const isFailed = ev.status === EVENT_STATUS.FAILED && !isEventInFuture(ev);
-                return `<span class="month-summary-slot ${isFailed ? 'is-failed' : ''}" style="--cat-color:${color};" title="${shiftMeta.label}: ${this._escape(cleanTitle)}">${this._escape(cleanTitle)}</span>`;
+                return `
+                  <div class="month-summary-slot ${isFailed ? 'is-failed' : ''}" style="--cat-color:${color};" title="${shiftMeta.label}: ${this._escape(cleanTitle)}">
+                    <span class="month-summary-bar" aria-hidden="true"></span>
+                    <div class="month-summary-body">
+                      <span class="month-summary-title">${this._escape(cleanTitle)}</span>
+                      <span class="month-summary-shift">${shiftMeta.label}</span>
+                    </div>
+                    <svg class="month-summary-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  </div>
+                `;
               }).join('');
 
               const summaryHl = dayHighlights[cell.dateStr];
