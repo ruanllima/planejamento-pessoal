@@ -806,15 +806,11 @@
   font-size: 9.75px;
   font-weight: 500;
   letter-spacing: -0.01em;
-  color: color-mix(in srgb, #FFFFFF 86%, var(--cat-color, #E2E8F0) 14%);
-  background-color: color-mix(in srgb, var(--cat-color, #64748B) 46%, #11151C 54%);
+  color: var(--cat-color, var(--text-secondary));
+  background-color: color-mix(in srgb, var(--cat-color, #64748B) 18%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: clip;
-}
-
-[data-theme="light"] .month-shift-slot {
-  background-color: color-mix(in srgb, var(--cat-color, #64748B) 56%, #0F172A 44%);
 }
 
 .month-shift-slot.is-empty {
