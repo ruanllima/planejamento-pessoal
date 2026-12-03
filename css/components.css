@@ -819,16 +819,11 @@
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
-  color: color-mix(in srgb, #F8FAFC 86%, var(--cat-color, #94A3B8) 14%);
-  background-color: color-mix(in srgb, var(--bg-surface) 76%, var(--cat-color, #64748B) 24%);
+  color: var(--cat-fg, #FFFFFF);
+  background-color: var(--cat-color, #64748B);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: clip;
-}
-
-[data-theme="light"] .month-shift-slot {
-  color: color-mix(in srgb, #0F172A 86%, var(--cat-color, #475569) 14%);
-  background-color: color-mix(in srgb, var(--bg-elevated) 78%, var(--cat-color, #64748B) 22%);
 }
 
 .month-shift-slot.is-empty {

@@ -1,5 +1,5 @@
 import { createEvent, EVENT_STATUS, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
-import { escapeHtml, renderNormalizedEmoji } from './domUtils.js';
+import { escapeHtml, getContrastInkColor, renderNormalizedEmoji } from './domUtils.js';
 import {
   addDays,
   formatDayMonth,
@@ -734,12 +734,13 @@ export class AgendaView {
         }
         const cat = catMap.get(ev.category_id);
         const color = cat ? cat.color : '#64748B';
+        const fgColor = getContrastInkColor(color);
         const cleanTitle = ev.title.replace(/\s*\(Compensação\)/gi, '').trim();
         const isFailed = ev.status === EVENT_STATUS.FAILED && !isEventInFuture(ev);
         return `
           <span
             class="month-shift-slot ${isFailed ? 'failed' : ''}"
-            style="grid-row:${rowIdx + 1}; --cat-color:${color};"
+            style="grid-row:${rowIdx + 1}; --cat-color:${color}; --cat-fg:${fgColor};"
             title="${SHIFTS[shiftId.toUpperCase()].label}: ${this._escape(cleanTitle)}"
           >${this._escape(cleanTitle)}</span>
         `;
