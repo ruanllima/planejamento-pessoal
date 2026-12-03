@@ -722,14 +722,14 @@
   top: -5px;
   right: -4px;
   z-index: 2;
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   border-radius: var(--radius-full);
   display: grid;
   place-items: center;
   padding: 0;
-  background: color-mix(in srgb, var(--cell-bg) 82%, #000000 18%);
-  border: 1px solid color-mix(in srgb, var(--cell-bg) 80%, white 20%);
+  background: color-mix(in srgb, var(--bg-surface) 84%, white 16%);
+  border: none;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   font-size: 0.72rem;
   line-height: 1;
@@ -747,8 +747,7 @@
 }
 
 [data-theme="light"] .month-cell-pin {
-  background: color-mix(in srgb, var(--cell-bg) 92%, #0F172A 8%);
-  border-color: color-mix(in srgb, var(--cell-bg) 86%, #0F172A 14%);
+  background: var(--bg-hover);
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
 }
 
