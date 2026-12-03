@@ -718,14 +718,53 @@
 
 .month-cell-pin {
   position: absolute;
-  top: -5px;
-  right: -3px;
+  top: -6px;
+  right: -5px;
   z-index: 2;
-  font-size: 0.92rem;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-surface) 80%, white 20%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+  font-size: 0.76rem;
   line-height: 1;
-  transform: rotate(12deg) scale(var(--emoji-scale, 1));
+  transform: rotate(10deg);
   pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
+}
+
+.month-cell[data-highlight-tone="pink"] .month-cell-pin {
+  background: color-mix(in srgb, var(--hl-pink-bg) 82%, white 18%);
+  border-color: var(--hl-pink-border);
+}
+
+.month-cell[data-highlight-tone="green"] .month-cell-pin {
+  background: color-mix(in srgb, var(--hl-green-bg) 82%, white 18%);
+  border-color: var(--hl-green-border);
+}
+
+.month-cell[data-highlight-tone="yellow"] .month-cell-pin {
+  background: color-mix(in srgb, var(--hl-yellow-bg) 82%, white 18%);
+  border-color: var(--hl-yellow-border);
+}
+
+.month-cell[data-highlight-tone="cyan"] .month-cell-pin {
+  background: color-mix(in srgb, var(--hl-cyan-bg) 82%, white 18%);
+  border-color: var(--hl-cyan-border);
+}
+
+.month-cell[data-highlight-tone="purple"] .month-cell-pin {
+  background: color-mix(in srgb, var(--hl-purple-bg) 82%, white 18%);
+  border-color: var(--hl-purple-border);
+}
+
+[data-theme="light"] .month-cell-pin {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
 }
 
 .month-cell:hover {
@@ -845,7 +884,7 @@
   position: absolute;
   left: -9px;
   top: 50%;
-  transform: translateY(-50%) rotate(-12deg) scale(var(--emoji-scale, 1));
+  transform: translateY(-50%) rotate(-12deg);
   font-size: 0.78rem;
   line-height: 1;
   pointer-events: none;
@@ -1949,24 +1988,34 @@ body.modal-open {
 
 /* Carrossel horizontal fluido (3 painéis: anterior | atual | próximo) */
 .agenda-carousel-viewport {
-  width: 100%;
+  --carousel-gap: var(--space-4);
+  width: calc(100% + 2 * var(--carousel-gap));
+  margin-inline: calc(-1 * var(--carousel-gap));
+  padding-inline: var(--carousel-gap);
+  padding-top: 8px;
+  margin-top: -8px;
   overflow-x: clip;
   overflow-y: visible;
-  padding-top: 6px;
-  margin-top: -6px;
   touch-action: pan-y;
+}
+
+@media (min-width: 840px) {
+  .agenda-carousel-viewport {
+    --carousel-gap: var(--space-6);
+  }
 }
 
 .agenda-carousel-track {
   display: flex;
   align-items: flex-start;
-  width: 300%;
+  gap: var(--carousel-gap);
+  width: 100%;
   will-change: transform;
 }
 
 .agenda-carousel-pane {
-  flex: 0 0 33.333333%;
-  width: 33.333333%;
+  flex: 0 0 100%;
+  width: 100%;
   min-width: 0;
 }
 

@@ -25,7 +25,7 @@ export function getEmojiOpticalScale(emoji) {
     canvas.height = size;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (ctx) {
-      const measureBox = (ch) => {
+      const measureVisualSize = (ch) => {
         ctx.clearRect(0, 0, size, size);
         ctx.font = '24px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
         ctx.textAlign = 'center';
@@ -36,9 +36,11 @@ export function getEmojiOpticalScale(emoji) {
         let minY = size;
         let maxX = -1;
         let maxY = -1;
+        let inkCount = 0;
         for (let y = 0; y < size; y++) {
           for (let x = 0; x < size; x++) {
-            if (data[(y * size + x) * 4 + 3] > 20) {
+            if (data[(y * size + x) * 4 + 3] > 28) {
+              inkCount += 1;
               if (x < minX) minX = x;
               if (x > maxX) maxX = x;
               if (y < minY) minY = y;
@@ -46,14 +48,16 @@ export function getEmojiOpticalScale(emoji) {
             }
           }
         }
-        if (maxX < minX || maxY < minY) return 0;
-        return Math.max(maxX - minX + 1, maxY - minY + 1);
+        if (maxX < minX || maxY < minY || inkCount === 0) return 0;
+        const boxDim = Math.max(maxX - minX + 1, maxY - minY + 1);
+        const areaDim = Math.sqrt(inkCount);
+        return boxDim * 0.4 + areaDim * 0.6;
       };
 
-      const refSize = measureBox('⭐');
-      const targetSize = measureBox(emoji);
+      const refSize = measureVisualSize('⭐');
+      const targetSize = measureVisualSize(emoji);
       if (refSize > 0 && targetSize > 0) {
-        scale = Math.max(0.74, Math.min(1.06, refSize / targetSize));
+        scale = Math.max(0.72, Math.min(1.06, refSize / targetSize));
       }
     }
   } catch (_) {

@@ -186,14 +186,22 @@ export class AgendaView {
     }
   }
 
-  _syncCarouselRestPosition() {
+  _getCarouselStep() {
     const viewport = this.container.querySelector('.agenda-carousel-viewport');
     const track = this.container.querySelector('.agenda-carousel-track');
-    if (!viewport || !track) return;
-    const width = viewport.clientWidth;
-    if (width <= 0) return;
+    const centerPane = track?.querySelector('.agenda-carousel-pane.is-center');
+    if (!viewport || !track) return 0;
+    const paneWidth = centerPane ? centerPane.offsetWidth : viewport.clientWidth;
+    const gap = parseFloat(window.getComputedStyle(track).columnGap || window.getComputedStyle(track).gap) || 0;
+    return paneWidth + gap;
+  }
+
+  _syncCarouselRestPosition() {
+    const track = this.container.querySelector('.agenda-carousel-track');
+    const step = this._getCarouselStep();
+    if (!track || step <= 0) return;
     track.style.transition = 'none';
-    track.style.transform = `translate3d(${-width}px, 0, 0)`;
+    track.style.transform = `translate3d(${-step}px, 0, 0)`;
   }
 
   _ensureShell() {
@@ -391,13 +399,12 @@ export class AgendaView {
       this._swipeCommitTimer = null;
     }
 
-    const viewport = this.container.querySelector('.agenda-carousel-viewport');
     const track = this.container.querySelector('.agenda-carousel-track');
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const step = this._getCarouselStep();
 
-    if (!wasCommitting && viewport && track && !reducedMotion && viewport.clientWidth > 0) {
-      const w = viewport.clientWidth;
-      const targetX = direction === 1 ? -2 * w : 0;
+    if (!wasCommitting && track && !reducedMotion && step > 0) {
+      const targetX = direction === 1 ? -2 * step : 0;
       this.anchorDate = this._shiftDateForView(this.anchorDate, direction);
       this._updateHeaderDisplay();
       track.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
@@ -420,14 +427,14 @@ export class AgendaView {
     let prevX = 0;
     let lastTime = 0;
     let prevTime = 0;
-    let viewportWidth = 0;
+    let stepSize = 0;
     let lockedAxis = null;
     let activeTrack = null;
 
-    const snapBackToCenter = (track, w) => {
-      if (!track || w <= 0) return;
+    const snapBackToCenter = (track, step) => {
+      if (!track || step <= 0) return;
       track.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
-      track.style.transform = `translate3d(${-w}px, 0, 0)`;
+      track.style.transform = `translate3d(${-step}px, 0, 0)`;
     };
 
     this.container.addEventListener('touchstart', (e) => {
@@ -447,7 +454,7 @@ export class AgendaView {
       prevX = touch.clientX;
       lastTime = now;
       prevTime = now;
-      viewportWidth = viewport.clientWidth;
+      stepSize = this._getCarouselStep();
       lockedAxis = null;
       activeTrack = track;
     }, { passive: true });
@@ -473,10 +480,10 @@ export class AgendaView {
         lastX = touch.clientX;
       }
 
-      if (lockedAxis === 'x' && viewportWidth > 0) {
-        const clampedDx = Math.max(-viewportWidth, Math.min(viewportWidth, dx));
+      if (lockedAxis === 'x' && stepSize > 0) {
+        const clampedDx = Math.max(-stepSize, Math.min(stepSize, dx));
         activeTrack.style.transition = 'none';
-        activeTrack.style.transform = `translate3d(${-viewportWidth + clampedDx}px, 0, 0)`;
+        activeTrack.style.transform = `translate3d(${-stepSize + clampedDx}px, 0, 0)`;
       }
     }, { passive: true });
 
@@ -484,7 +491,7 @@ export class AgendaView {
       if (!activeTrack) return;
       const track = activeTrack;
       const axis = lockedAxis;
-      const w = viewportWidth;
+      const step = stepSize;
       const dx = lastX - startX;
       const dt = Math.max(16, performance.now() - prevTime);
       const velocity = (lastX - prevX) / dt; // px/ms
@@ -492,14 +499,14 @@ export class AgendaView {
       activeTrack = null;
       lockedAxis = null;
 
-      if (axis !== 'x' || w <= 0) return;
+      if (axis !== 'x' || step <= 0) return;
 
-      const draggedFar = Math.abs(dx) > w * 0.28 && velocity * dx >= -0.18;
+      const draggedFar = Math.abs(dx) > step * 0.28 && velocity * dx >= -0.18;
       const quickFlick = Math.abs(dx) > 28 && Math.abs(velocity) > 0.34 && Math.sign(velocity) === Math.sign(dx);
 
       if (draggedFar || quickFlick) {
         const direction = dx < 0 ? 1 : -1;
-        const targetX = direction === 1 ? -2 * w : 0;
+        const targetX = direction === 1 ? -2 * step : 0;
         this.anchorDate = this._shiftDateForView(this.anchorDate, direction);
         this._updateHeaderDisplay();
         track.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
@@ -509,14 +516,14 @@ export class AgendaView {
           this.render();
         }, 265);
       } else {
-        snapBackToCenter(track, w);
+        snapBackToCenter(track, step);
       }
     };
 
     this.container.addEventListener('touchend', finishSwipe, { passive: true });
     this.container.addEventListener('touchcancel', () => {
       if (activeTrack && lockedAxis === 'x') {
-        snapBackToCenter(activeTrack, viewportWidth);
+        snapBackToCenter(activeTrack, stepSize);
       }
       activeTrack = null;
       lockedAxis = null;
@@ -656,7 +663,7 @@ export class AgendaView {
 
               const summaryHl = dayHighlights[cell.dateStr];
               const summaryEmojiHtml = summaryHl
-                ? renderNormalizedEmoji(summaryHl.emoji, 'month-summary-emoji', 'aria-hidden="true"')
+                ? `<span class="month-summary-emoji" aria-hidden="true">${renderNormalizedEmoji(summaryHl.emoji)}</span>`
                 : '';
 
               return `
@@ -739,7 +746,7 @@ export class AgendaView {
       }).join('');
 
       const pinHtml = cellHighlight
-        ? renderNormalizedEmoji(cellHighlight.emoji, 'month-cell-pin', 'aria-hidden="true"')
+        ? `<span class="month-cell-pin" aria-hidden="true">${renderNormalizedEmoji(cellHighlight.emoji)}</span>`
         : '';
 
       btn.innerHTML = `
