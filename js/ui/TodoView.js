@@ -9,6 +9,7 @@ const ICONS = {
   trash: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`,
   trashSmall: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
   close: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  edit: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
   chevron: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`
 };
 
@@ -65,7 +66,16 @@ export class TodoView {
       <div class="todo-view-shell">
         <header class="todo-header">
           <div class="todo-header-title-wrap">
-            <h1 class="view-title todo-list-title" id="todo-current-list-title">Tarefas</h1>
+            <div class="todo-header-title-left">
+              <h1 class="view-title todo-list-title" id="todo-current-list-title">Tarefas</h1>
+              <button
+                type="button"
+                class="todo-header-rename-btn"
+                id="todo-rename-active-list"
+                aria-label="Renomear lista atual"
+                title="Renomear lista"
+              >${ICONS.edit}</button>
+            </div>
             <span class="todo-list-count" id="todo-current-list-count"></span>
           </div>
         </header>
@@ -150,6 +160,8 @@ export class TodoView {
   _bindShellEvents() {
     const input = this.container.querySelector('#todo-new-input');
     const form = this.container.querySelector('#todo-composer-form');
+    const submitBtn = this.container.querySelector('#todo-composer-submit');
+    const renameActiveBtn = this.container.querySelector('#todo-rename-active-list');
     const triggerBtn = this.container.querySelector('#todo-drawer-trigger');
     const backdrop = this.container.querySelector('#todo-drawer-backdrop');
     const closeDrawerBtn = this.container.querySelector('#todo-drawer-close');
@@ -165,6 +177,12 @@ export class TodoView {
     input.addEventListener('blur', () => {
       setTimeout(() => this._updateKeyboardViewport(), 80);
     });
+
+    if (submitBtn) {
+      submitBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
+    }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -184,13 +202,21 @@ export class TodoView {
         await this.render();
         const scrollArea = this.container.querySelector('#todo-scroll-area');
         if (scrollArea) scrollArea.scrollTop = 0;
-        input.focus({ preventScroll: true });
+        input.blur();
+        this._updateKeyboardViewport();
       } catch (err) {
         this.showToast(err?.message || 'Não foi possível criar a tarefa.');
       } finally {
         this._submitting = false;
       }
     });
+
+    if (renameActiveBtn) {
+      renameActiveBtn.addEventListener('click', () => {
+        const activeList = this._listsCache.find((l) => l.id === this.activeListId) || this._listsCache[0];
+        if (activeList) this._openListModal(activeList);
+      });
+    }
 
     triggerBtn.addEventListener('click', () => {
       if (this.drawerOpen) this.closeDrawer();
@@ -201,7 +227,7 @@ export class TodoView {
     closeDrawerBtn.addEventListener('click', () => this.closeDrawer());
 
     newListBtn.addEventListener('click', () => {
-      this._openNewListModal();
+      this._openListModal(null);
     });
 
     completedToggle.addEventListener('click', () => {
@@ -230,7 +256,7 @@ export class TodoView {
     const isTodoVisible = !this.container.classList.contains('hidden');
     if (!isTodoVisible) {
       shell.style.setProperty('--todo-keyboard-offset', '0px');
-      document.body.classList.remove('todo-keyboard-open');
+      document.body.classList.remove('todo-keyboard-open', 'todo-inline-editing');
       return;
     }
 
@@ -240,11 +266,14 @@ export class TodoView {
       keyboardOffset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
     }
 
-    const isInputFocused = document.activeElement === input;
-    const isKeyboardOpen = keyboardOffset > 120 || (isInputFocused && window.innerWidth < 840 && keyboardOffset > 40);
+    const activeEl = document.activeElement;
+    const isInlineEditing = Boolean(activeEl && activeEl.classList?.contains('todo-inline-input'));
+    const isInputFocused = activeEl === input || isInlineEditing;
+    const isKeyboardOpen = isInputFocused || keyboardOffset > 120;
 
     shell.style.setProperty('--todo-keyboard-offset', `${Math.round(keyboardOffset)}px`);
     document.body.classList.toggle('todo-keyboard-open', isKeyboardOpen);
+    document.body.classList.toggle('todo-inline-editing', isInlineEditing);
   }
 
   _syncSubmitButtonState() {
@@ -375,9 +404,13 @@ export class TodoView {
     });
 
     card.addEventListener('keydown', async (e) => {
+      if (card.classList.contains('is-editing') || e.target !== card) return;
       if (e.key === 'Delete') {
         e.preventDefault();
         await this._animateAndDelete(shell, card, item, 1);
+      } else if (e.key === 'Enter' || e.key === 'F2') {
+        e.preventDefault();
+        this._startInlineEdit(shell, card, item);
       }
     });
 
@@ -386,6 +419,7 @@ export class TodoView {
   }
 
   _bindSwipeToDelete(shell, card, item) {
+    const LONG_PRESS_MS = 420;
     const bg = shell.querySelector('.todo-swipe-bg');
     let startX = 0;
     let startY = 0;
@@ -397,6 +431,15 @@ export class TodoView {
     let activePointerId = null;
     let armedNotified = false;
     let deleting = false;
+    let longPressTimer = null;
+
+    const clearLongPress = () => {
+      if (longPressTimer !== null) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      card.classList.remove('is-pressing');
+    };
 
     const resetCard = () => {
       shell.classList.remove('is-swiping', 'is-swiping-left', 'is-swiping-right', 'is-armed');
@@ -409,10 +452,16 @@ export class TodoView {
       armedNotified = false;
     };
 
+    card.addEventListener('contextmenu', (e) => {
+      if (!card.classList.contains('is-editing')) {
+        e.preventDefault();
+      }
+    });
+
     card.addEventListener('pointerdown', (e) => {
-      if (deleting) return;
+      if (deleting || card.classList.contains('is-editing')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target.closest('.todo-check-btn')) return;
+      if (e.target.closest('.todo-check-btn') || e.target.closest('.todo-inline-input')) return;
 
       activePointerId = e.pointerId;
       const now = performance.now();
@@ -424,6 +473,23 @@ export class TodoView {
       prevTime = now;
       lockedAxis = null;
       armedNotified = false;
+
+      clearLongPress();
+      card.classList.add('is-pressing');
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        card.classList.remove('is-pressing');
+        activePointerId = null;
+        lockedAxis = null;
+        if (navigator.vibrate) {
+          try {
+            navigator.vibrate(12);
+          } catch (_) {
+            // Vibração opcional não suportada
+          }
+        }
+        this._startInlineEdit(shell, card, item);
+      }, LONG_PRESS_MS);
     });
 
     card.addEventListener('pointermove', (e) => {
@@ -433,6 +499,7 @@ export class TodoView {
 
       if (lockedAxis === null) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        clearLongPress();
         if (Math.abs(dy) >= Math.abs(dx) * 0.9) {
           lockedAxis = 'y';
           activePointerId = null;
@@ -487,6 +554,7 @@ export class TodoView {
     });
 
     const finishGesture = async (e) => {
+      clearLongPress();
       if (deleting || e.pointerId !== activePointerId) return;
       const axis = lockedAxis;
       const dx = lastX - startX;
@@ -512,11 +580,103 @@ export class TodoView {
 
     card.addEventListener('pointerup', finishGesture);
     card.addEventListener('pointercancel', (e) => {
+      clearLongPress();
       if (e.pointerId !== activePointerId) return;
       activePointerId = null;
       lockedAxis = null;
       if (!deleting) resetCard();
     });
+    card.addEventListener('pointerleave', (e) => {
+      if (e.pointerId !== activePointerId || lockedAxis === 'x') return;
+      clearLongPress();
+    });
+  }
+
+  _startInlineEdit(shell, card, item) {
+    if (card.classList.contains('is-editing')) return;
+    const titleEl = card.querySelector('.todo-item-title');
+    if (!titleEl) return;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'todo-inline-input';
+    input.maxLength = 240;
+    input.autocomplete = 'off';
+    input.enterKeyHint = 'done';
+    input.setAttribute('aria-label', 'Editar título da tarefa');
+    input.value = item.title || '';
+
+    card.classList.add('is-editing');
+    shell.classList.add('is-editing');
+    titleEl.replaceWith(input);
+
+    let settled = false;
+    const restoreDisplay = () => {
+      input.replaceWith(titleEl);
+      card.classList.remove('is-editing');
+      shell.classList.remove('is-editing');
+      document.body.classList.remove('todo-inline-editing');
+      this._updateKeyboardViewport();
+    };
+
+    const commitEdit = async () => {
+      if (settled) return;
+      settled = true;
+      const nextTitle = input.value.trim();
+      if (!nextTitle || nextTitle === item.title) {
+        restoreDisplay();
+        return;
+      }
+
+      try {
+        await this.repo.saveTodoItem({ ...item, title: nextTitle });
+        document.body.classList.remove('todo-inline-editing');
+        await this.render();
+        this._updateKeyboardViewport();
+      } catch (err) {
+        this.showToast(err?.message || 'Não foi possível salvar a tarefa.');
+        document.body.classList.remove('todo-inline-editing');
+        await this.render();
+        this._updateKeyboardViewport();
+      }
+    };
+
+    const cancelEdit = () => {
+      if (settled) return;
+      settled = true;
+      restoreDisplay();
+    };
+
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('focus', () => {
+      document.body.classList.add('todo-inline-editing');
+      this._updateKeyboardViewport();
+    });
+    input.addEventListener('keydown', async (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        await commitEdit();
+        input.blur();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelEdit();
+      }
+    });
+    input.addEventListener('blur', () => {
+      if (!settled) commitEdit();
+    });
+
+    input.focus({ preventScroll: true });
+    const len = input.value.length;
+    try {
+      input.setSelectionRange(len, len);
+    } catch (_) {
+      // Seleção de cursor opcional
+    }
+    document.body.classList.add('todo-inline-editing');
+    this._updateKeyboardViewport();
+    card.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   }
 
   async _animateAndDelete(shell, card, item, direction = 1) {
@@ -576,6 +736,18 @@ export class TodoView {
       });
       row.appendChild(selectBtn);
 
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'todo-drawer-action-btn';
+      editBtn.setAttribute('aria-label', `Renomear lista ${list.name}`);
+      editBtn.title = 'Renomear lista';
+      editBtn.innerHTML = ICONS.edit;
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._openListModal(list);
+      });
+      row.appendChild(editBtn);
+
       if (!list.is_default && list.id !== DEFAULT_TODO_LIST_ID && lists.length > 1) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
@@ -595,40 +767,59 @@ export class TodoView {
     }
   }
 
-  _openNewListModal() {
+  _openListModal(existingList = null) {
+    const isEdit = Boolean(existingList);
     const form = document.createElement('form');
     form.className = 'form-grid';
     form.innerHTML = `
       <div class="field-group">
-        <label class="field-label" for="todo-new-list-name">Nome da Lista</label>
-        <input class="input-control" id="todo-new-list-name" type="text" required maxlength="80" placeholder="Ex: Mercado, Estudos, Casa" />
+        <label class="field-label" for="todo-list-name-input">Nome da Lista</label>
+        <input class="input-control" id="todo-list-name-input" type="text" required maxlength="80" placeholder="Ex: Mercado, Estudos, Casa" />
       </div>
       <div class="modal-footer-actions">
         <button type="button" class="btn btn-secondary flex-1" id="todo-list-cancel">Cancelar</button>
-        <button type="submit" class="btn btn-primary flex-1">Criar lista</button>
+        <button type="submit" class="btn btn-primary flex-1">${isEdit ? 'Salvar' : 'Criar lista'}</button>
       </div>
     `;
+
+    const nameInput = form.querySelector('#todo-list-name-input');
+    if (isEdit) {
+      nameInput.value = existingList.name || '';
+    }
 
     form.querySelector('#todo-list-cancel').addEventListener('click', () => this.modal.close());
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const nameInput = form.querySelector('#todo-new-list-name');
       const name = nameInput.value.trim();
       if (!name) return;
 
-      try {
-        const created = await this.repo.saveTodoList({ name });
-        this.activeListId = created.id;
+      if (isEdit && name === existingList.name) {
         this.modal.close();
-        this.closeDrawer();
-        this.showToast(`Lista "${created.name}" criada.`);
+        return;
+      }
+
+      try {
+        const saved = isEdit
+          ? await this.repo.saveTodoList({ ...existingList, name })
+          : await this.repo.saveTodoList({ name });
+
+        if (!isEdit) {
+          this.activeListId = saved.id;
+          this.closeDrawer();
+        }
+        this.modal.close();
+        this.showToast(`Lista "${saved.name}" ${isEdit ? 'renomeada' : 'criada'}.`);
         await this.render();
       } catch (err) {
-        this.showToast(err?.message || 'Não foi possível criar a lista.');
+        this.showToast(err?.message || `Não foi possível ${isEdit ? 'renomear' : 'criar'} a lista.`);
       }
     });
 
-    this.modal.open('Nova Lista de Tarefas', form);
+    this.modal.open(isEdit ? 'Renomear Lista' : 'Nova Lista de Tarefas', form);
+    setTimeout(() => {
+      nameInput.focus();
+      if (isEdit) nameInput.select();
+    }, 30);
   }
 
   _confirmDeleteListModal(list, itemCount) {

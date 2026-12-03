@@ -249,6 +249,16 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     const market = await repo.saveTodoList({ name: 'Mercado' });
     await assert.rejects(() => repo.saveTodoList({ name: 'mercado' }), /já existe/i);
 
+    const renamedMarket = await repo.saveTodoList({ ...market, name: 'Supermercado' });
+    assert.equal(renamedMarket.id, market.id);
+    assert.equal(renamedMarket.name, 'Supermercado');
+
+    const renamedDefault = await repo.saveTodoList({ ...initialLists[0], name: 'Inbox' });
+    assert.equal(renamedDefault.id, DEFAULT_TODO_LIST_ID);
+    assert.equal(renamedDefault.is_default, true);
+    assert.equal(renamedDefault.name, 'Inbox');
+    await assert.rejects(() => repo.saveTodoList({ ...market, name: 'inbox' }), /já existe/i);
+
     await repo.saveTodoItem(createTodoItem({ list_id: DEFAULT_TODO_LIST_ID, title: 'Ficar na padrao' }));
     await repo.saveTodoItem(createTodoItem({ list_id: market.id, title: 'Comprar cafe' }));
 
@@ -272,6 +282,11 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     const checked = await repo.toggleTodoItem(created.id);
     assert.equal(checked.completed, true);
     assert.ok(checked.completed_at);
+
+    const edited = await repo.saveTodoItem({ ...checked, title: 'Revisar PR final' });
+    assert.equal(edited.id, created.id);
+    assert.equal(edited.title, 'Revisar PR final');
+    assert.equal(edited.completed, true);
 
     const unchecked = await repo.toggleTodoItem(created.id);
     assert.equal(unchecked.completed, false);
