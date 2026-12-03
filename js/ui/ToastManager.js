@@ -9,9 +9,15 @@ export class ToastManager {
     this.seqCounter = 0;
   }
 
-  show(message, actionLabel = null, onAction = null, durationMs = 3200) {
+  show(message, actionLabel = null, onAction = null, durationMs = null) {
     this.seqCounter += 1;
     const id = this.seqCounter;
+    const effectiveDuration =
+      typeof durationMs === 'number'
+        ? durationMs
+        : actionLabel && onAction
+          ? 6000
+          : 3200;
 
     const item = {
       id,
@@ -19,6 +25,7 @@ export class ToastManager {
       message,
       actionLabel,
       onAction,
+      durationMs: effectiveDuration,
       timer: null,
       el: null
     };
@@ -50,6 +57,24 @@ export class ToastManager {
       card.appendChild(btn);
     }
 
+    const pauseTimer = () => {
+      if (item.timer) {
+        clearTimeout(item.timer);
+        item.timer = null;
+      }
+    };
+    const resumeTimer = () => {
+      pauseTimer();
+      item.timer = setTimeout(() => {
+        this.dismiss(id, 'right');
+      }, Math.max(2400, Math.round(item.durationMs * 0.6)));
+    };
+
+    card.addEventListener('mouseenter', pauseTimer);
+    card.addEventListener('mouseleave', resumeTimer);
+    card.addEventListener('focusin', pauseTimer);
+    card.addEventListener('focusout', resumeTimer);
+
     this._bindSwipeGesture(card, item);
     item.el = card;
     this.items.push(item);
@@ -59,7 +84,7 @@ export class ToastManager {
 
     item.timer = setTimeout(() => {
       this.dismiss(id, 'right');
-    }, durationMs);
+    }, effectiveDuration);
   }
 
   _relayoutStack() {

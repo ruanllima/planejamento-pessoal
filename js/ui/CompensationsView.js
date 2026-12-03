@@ -95,7 +95,7 @@ export class CompensationsView {
               ? `<button type="button" class="btn btn-success btn-confirm">Confirmar</button>`
               : ''
           }
-          <button type="button" class="btn btn-danger btn-undo">Desfazer (Rollback)</button>
+          <button type="button" class="btn btn-danger btn-undo">Desfazer</button>
           <button type="button" class="btn btn-secondary btn-reallocate">Realocar Manualmente</button>
         </div>
       `;
@@ -155,7 +155,7 @@ export class CompensationsView {
     wrap.style.gap = '10px';
 
     if (alternatives.length === 0) {
-      wrap.innerHTML = `<p style="color:var(--text-secondary);">Não há outros slots compatíveis disponíveis para esta categoria.</p>`;
+      wrap.innerHTML = `<p style="color:var(--text-secondary);">Não há outros turnos compatíveis disponíveis para esta categoria.</p>`;
     } else {
       for (const plan of alternatives.slice(0, 6)) {
         const item = document.createElement('div');
@@ -170,13 +170,13 @@ export class CompensationsView {
           <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;">
             ${this._escape(plan.summary)}
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%;">Escolher este slot</button>
+          <button type="button" class="btn btn-primary" style="width:100%;">Escolher este turno</button>
         `;
 
         item.querySelector('button').addEventListener('click', async () => {
           await this.engine.reallocateLogToPlan(log.id, plan);
           this.modal.close();
-          this.showToast('Slot atualizado manualmente.');
+          this.showToast('Turno atualizado manualmente.');
           await this.onStateChange();
         });
 
@@ -184,7 +184,7 @@ export class CompensationsView {
       }
     }
 
-    this.modal.open('Próximos Melhores Slots Válidos', wrap);
+    this.modal.open('Próximos Turnos Disponíveis', wrap);
   }
 
   _escape(str) {

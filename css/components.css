@@ -157,7 +157,7 @@
   font-weight: 600;
   color: var(--text-secondary);
   border-radius: var(--radius-full);
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .seg-btn:hover {
@@ -503,7 +503,7 @@
   font-weight: 600;
   color: var(--text-muted);
   text-align: center;
-  transition: all var(--transition-fast);
+  transition: border-color var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .slot-ghost:hover {
@@ -580,8 +580,8 @@
   align-items: center;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 0.62rem;
-  font-weight: 400;
+  font-size: 0.6875rem;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: rgba(250, 204, 21, 0.85);
   background-color: rgba(250, 204, 21, 0.08);
@@ -625,9 +625,9 @@
 .status-pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-full);
-  font-size: 0.61rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -664,7 +664,7 @@
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   background-color: transparent;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .icon-action-btn:hover {
@@ -812,7 +812,7 @@
 .month-dots {
   display: grid;
   grid-template-columns: 1fr;
-  grid-template-rows: repeat(3, 13px);
+  grid-template-rows: repeat(3, 15px);
   gap: 2px;
   width: 100%;
   min-width: 0;
@@ -822,11 +822,11 @@
 .month-shift-slot {
   display: block;
   width: 100%;
-  height: 13px;
-  line-height: 13px;
+  height: 15px;
+  line-height: 15px;
   padding: 0 3px;
   border-radius: 3px;
-  font-size: 0.54rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--cat-color, var(--text-secondary));
@@ -991,7 +991,7 @@
   font-size: var(--text-sm);
   font-weight: 600;
   text-align: left;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .quick-cat-btn:hover {
@@ -1186,7 +1186,7 @@
 
 .input-control {
   background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   padding: 10px 12px;
   font-size: var(--text-sm);

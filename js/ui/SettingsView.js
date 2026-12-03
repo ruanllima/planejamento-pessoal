@@ -194,7 +194,7 @@ export class SettingsView {
         </p>
         <div class="priority-list" id="global-priority-list">
           <div class="priority-item" style="opacity:0.75;">
-            <span><strong>1.</strong> Turno vazio (none)</span>
+            <span><strong>1.</strong> Turno livre</span>
             <span style="font-size:0.72rem; color:var(--text-muted);">Primeiro alvo</span>
           </div>
           ${globalCategories
@@ -575,7 +575,7 @@ export class SettingsView {
           ${SHIFT_ORDER.map((sId) => {
             const s = SHIFTS[sId.toUpperCase()];
             const active = draft.allowed_shifts.includes(sId);
-            return `<button type="button" class="pill-toggle ${active ? 'selected' : ''}" data-shift="${sId}">${s.label}</button>`;
+            return `<button type="button" class="pill-toggle ${active ? 'selected' : ''}" data-shift="${sId}" aria-pressed="${active}">${s.label}</button>`;
           }).join('')}
         </div>
       </div>

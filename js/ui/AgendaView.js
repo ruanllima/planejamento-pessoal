@@ -534,7 +534,7 @@ export class AgendaView {
                 : '';
 
               return `
-                <div class="month-summary-row ${isToday ? 'is-today' : ''}" data-date="${cell.dateStr}">
+                <div class="month-summary-row ${isToday ? 'is-today' : ''}" data-date="${cell.dateStr}" role="button" tabindex="0" aria-label="Abrir compromissos de ${weekdayAbbr} ${cell.dayNum}">
                   <div class="month-summary-date-col">
                     ${summaryEmojiHtml}
                     <span class="month-summary-weekday">${weekdayAbbr}</span>
@@ -643,11 +643,18 @@ export class AgendaView {
     }
 
     wrapper.querySelectorAll('.month-summary-row').forEach((row) => {
-      row.addEventListener('click', async () => {
+      const openSummaryRow = async () => {
         const dateStr = row.dataset.date;
         const dayEvents = events.filter((e) => e.date === dateStr);
         const cats = await this.repo.getCategories();
         this._openDayQuickSheet(dateStr, dayEvents, cats, settings);
+      };
+      row.addEventListener('click', openSummaryRow);
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSummaryRow();
+        }
       });
     });
 

@@ -21,13 +21,10 @@
   --text-xl: 1.25rem;
 
   --status-pending: #F59E0B;
-  --status-pending-bg: rgba(245, 158, 11, 0.10);
-  --status-pending-bg: rgba(245, 158, 11, 0.10);
+  --status-pending-bg: rgba(245, 158, 11, 0.12);
   --status-done: #10B981;
-  --status-done-bg: rgba(16, 185, 129, 0.10);
-  --status-done-bg: rgba(16, 185, 129, 0.10);
+  --status-done-bg: rgba(16, 185, 129, 0.12);
   --status-failed: #EF4444;
-  --status-failed-bg: rgba(239, 68, 68, 0.14);
   --status-failed-bg: rgba(239, 68, 68, 0.14);
 
   --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
@@ -41,18 +38,6 @@
   --bg-elevated: #1D222B;
   --bg-hover: #252B36;
 
-  /* Faixa superior do header (cor clara próxima do branco, dos seletores para cima) */
-  --header-band-bg: #F4F6FA;
-  --header-band-text: #0F172A;
-  --header-band-muted: #475569;
-  --header-band-border: #DCE2EC;
-  --header-control-bg: #E7ECF3;
-  --header-control-active-bg: #0F172A;
-  --header-control-active-fg: #FFFFFF;
-
-  --text-date-muted: #CBD5E1;
-  --today-card-border: #7DD3FC;
-
   --header-band-bg: #13161C;
   --header-band-border: #232833;
 
@@ -61,17 +46,18 @@
 
   --border-subtle: #262C36;
   --border-strong: #374151;
+  --border-control: #525E70;
 
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
-  --text-muted: #64748B;
+  --text-muted: #8292A8;
 
   --accent-primary: #F8FAFC;
   --accent-primary-fg: #0D0F12;
   --accent-secondary: #2563EB;
   --accent-secondary-fg: #FFFFFF;
 
-    --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.55);
+  --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.55);
 
   /* Liquid Glass — camadas flutuantes de navegação e controle */
   --lg-surface: rgba(24, 28, 36, 0.58);
@@ -108,21 +94,6 @@
   --bg-canvas: #EBEEF3;
   --bg-surface: #FFFFFF;
   --bg-surface-header: #F3F5F8;
-  --bg-elevated: #F6F8FA;
-  --bg-hover: #E8ECF2;
-
-  /* Faixa superior do header (cor clara próxima do branco, dos seletores para cima) */
-  --header-band-bg: #FAFBFC;
-  --header-band-text: #0F172A;
-  --header-band-muted: #475569;
-  --header-band-border: #D8DFE9;
-  --header-control-bg: #ECEFF4;
-  --header-control-active-bg: #0F172A;
-  --header-control-active-fg: #FFFFFF;
-
-  --text-date-muted: #334155;
-  --today-card-border: #38BDF8;
-  --bg-surface-header: #F3F5F8;
   --bg-elevated: #F1F3F6;
   --bg-hover: #E5E8EE;
 
@@ -134,17 +105,25 @@
 
   --border-subtle: #DCE2EC;
   --border-strong: #CBD2DF;
+  --border-control: #8C97A8;
 
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-muted: #64748B;
+  --text-muted: #526074;
+
+  --status-pending: #B45309;
+  --status-pending-bg: rgba(180, 83, 9, 0.11);
+  --status-done: #047857;
+  --status-done-bg: rgba(4, 120, 87, 0.11);
+  --status-failed: #B91C1C;
+  --status-failed-bg: rgba(185, 28, 28, 0.11);
 
   --accent-primary: #0F172A;
   --accent-primary-fg: #FFFFFF;
   --accent-secondary: #1D4ED8;
   --accent-secondary-fg: #FFFFFF;
 
-    --shadow-sheet: 0 -8px 30px rgba(15, 23, 42, 0.12);
+  --shadow-sheet: 0 -8px 30px rgba(15, 23, 42, 0.12);
 
   /* Liquid Glass — camadas flutuantes de navegação e controle */
   --lg-surface: rgba(255, 255, 255, 0.62);

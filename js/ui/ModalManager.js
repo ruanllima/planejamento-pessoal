@@ -4,9 +4,12 @@ export class ModalManager {
     this.titleEl = document.getElementById('modal-title');
     this.bodyEl = document.getElementById('modal-body');
     this.closeBtn = document.getElementById('modal-close');
+    this.sheetEl = this.backdrop.querySelector('.modal-sheet');
+    this.appShell = document.querySelector('.app-shell');
     this.appMain = document.getElementById('app-main');
     this._previousFocus = null;
     this._onDismiss = null;
+    this._handleFocusTrap = this._handleFocusTrap.bind(this);
 
     const handleDismiss = () => {
       if (typeof this._onDismiss === 'function') {
@@ -85,6 +88,35 @@ export class ModalManager {
   }
 
 
+  _getFocusableElements() {
+    if (!this.sheetEl) return [];
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(this.sheetEl.querySelectorAll(selector)).filter((el) => {
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+  }
+
+  _handleFocusTrap(e) {
+    if (e.key !== 'Tab' || this.backdrop.classList.contains('hidden')) return;
+    const focusables = this._getFocusableElements();
+    if (focusables.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !this.sheetEl.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !this.sheetEl.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   open(title, contentNodeOrHTML, { onDismiss = null } = {}) {
     this._onDismiss = onDismiss;
     this._previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -98,11 +130,13 @@ export class ModalManager {
     document.documentElement.classList.add('modal-open');
     document.body.classList.add('modal-open');
     if (this.appMain) this.appMain.classList.add('modal-open');
+    if (this.appShell) this.appShell.inert = true;
 
     this.backdrop.classList.remove('hidden');
     this.backdrop.setAttribute('aria-hidden', 'false');
+    document.addEventListener('keydown', this._handleFocusTrap);
 
-    const focusable = this.bodyEl.querySelector('input, select, textarea, button');
+    const focusable = this.bodyEl.querySelector('input:not([type="hidden"]), select, textarea, button');
     if (focusable && typeof focusable.focus === 'function') {
       focusable.focus();
     } else if (this.closeBtn && typeof this.closeBtn.focus === 'function') {
@@ -112,6 +146,7 @@ export class ModalManager {
 
   close() {
     this._onDismiss = null;
+    document.removeEventListener('keydown', this._handleFocusTrap);
     this.backdrop.classList.add('hidden');
     this.backdrop.setAttribute('aria-hidden', 'true');
     this.bodyEl.innerHTML = '';
@@ -119,6 +154,7 @@ export class ModalManager {
     document.documentElement.classList.remove('modal-open');
     document.body.classList.remove('modal-open');
     if (this.appMain) this.appMain.classList.remove('modal-open');
+    if (this.appShell) this.appShell.inert = false;
 
     if (this._previousFocus && typeof this._previousFocus.focus === 'function') {
       this._previousFocus.focus();

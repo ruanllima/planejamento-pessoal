@@ -127,7 +127,8 @@ class RitmApp {
         isSelected = btn.dataset.tab === this.activeTab;
       }
       btn.classList.toggle('active', isSelected);
-      btn.setAttribute('aria-selected', String(isSelected));
+      if (isSelected) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
     this._positionNavPill({ animate: animate && Boolean(this._navPillInitialized) });
     this._navPillInitialized = true;

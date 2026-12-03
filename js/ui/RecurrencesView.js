@@ -62,7 +62,7 @@ export class RecurrencesView {
             <div class="checkbox-pills" id="rec-dow-pills">
               ${DAYS_PT.map(
                 (name, idx) =>
-                  `<button type="button" class="pill-toggle ${idx === 0 ? 'selected' : ''}" data-dow="${idx}">${name}</button>`
+                  `<button type="button" class="pill-toggle ${idx === 0 ? 'selected' : ''}" data-dow="${idx}" aria-pressed="${idx === 0}">${name}</button>`
               ).join('')}
             </div>
           </div>
@@ -72,7 +72,8 @@ export class RecurrencesView {
             <div class="checkbox-pills" id="rec-shift-pills">
               ${SHIFT_ORDER.map((sId) => {
                 const s = SHIFTS[sId.toUpperCase()];
-                return `<button type="button" class="pill-toggle ${sId === 'morning' ? 'selected' : ''}" data-shift="${sId}">${s.label}</button>`;
+                const isDefault = sId === 'morning';
+                return `<button type="button" class="pill-toggle ${isDefault ? 'selected' : ''}" data-shift="${sId}" aria-pressed="${isDefault}">${s.label}</button>`;
               }).join('')}
             </div>
           </div>
@@ -178,10 +179,10 @@ export class RecurrencesView {
       <div class="field-group" id="edit-rec-dow-group" style="display:${isWeekly ? 'flex' : 'none'};">
         <span class="field-label">Dias da Semana</span>
         <div class="checkbox-pills" id="edit-rec-dow-pills">
-          ${DAYS_PT.map(
-            (name, idx) =>
-              `<button type="button" class="pill-toggle ${(rec.days_of_week || []).includes(idx) ? 'selected' : ''}" data-dow="${idx}">${name}</button>`
-          ).join('')}
+          ${DAYS_PT.map((name, idx) => {
+            const selected = (rec.days_of_week || []).includes(idx);
+            return `<button type="button" class="pill-toggle ${selected ? 'selected' : ''}" data-dow="${idx}" aria-pressed="${selected}">${name}</button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -191,7 +192,7 @@ export class RecurrencesView {
           ${SHIFT_ORDER.map((sId) => {
             const s = SHIFTS[sId.toUpperCase()];
             const selected = (rec.shifts || []).includes(sId);
-            return `<button type="button" class="pill-toggle ${selected ? 'selected' : ''}" data-shift="${sId}">${s.label}</button>`;
+            return `<button type="button" class="pill-toggle ${selected ? 'selected' : ''}" data-shift="${sId}" aria-pressed="${selected}">${s.label}</button>`;
           }).join('')}
         </div>
       </div>
@@ -213,7 +214,10 @@ export class RecurrencesView {
     });
 
     form.querySelectorAll('.pill-toggle').forEach((pill) => {
-      pill.addEventListener('click', () => pill.classList.toggle('selected'));
+      pill.addEventListener('click', () => {
+        pill.classList.toggle('selected');
+        pill.setAttribute('aria-pressed', String(pill.classList.contains('selected')));
+      });
     });
 
     form.querySelector('#edit-rec-cancel').addEventListener('click', () => this.modal.close());
@@ -322,7 +326,10 @@ export class RecurrencesView {
     });
 
     form.querySelectorAll('.pill-toggle').forEach((pill) => {
-      pill.addEventListener('click', () => pill.classList.toggle('selected'));
+      pill.addEventListener('click', () => {
+        pill.classList.toggle('selected');
+        pill.setAttribute('aria-pressed', String(pill.classList.contains('selected')));
+      });
     });
 
     form.addEventListener('submit', async (e) => {
