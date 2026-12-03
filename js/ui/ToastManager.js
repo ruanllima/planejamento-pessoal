@@ -1,3 +1,5 @@
+import { escapeHtml } from './domUtils.js';
+
 /**
  * Gerenciador de Notificações Sobrepostas (Deck) com indicadores numéricos (exibidos apenas quando >= 2)
  * e gesto de deslize direcional (Pointer Events) para descarte fluido.
@@ -37,7 +39,7 @@ export class ToastManager {
     card.innerHTML = `
       <div class="toast-content">
         <span class="toast-count-badge hidden"></span>
-        <span class="toast-msg">${this._escape(message)}</span>
+        <span class="toast-msg">${escapeHtml(message)}</span>
       </div>
     `;
 
@@ -198,12 +200,5 @@ export class ToastManager {
     }, 220);
 
     this._relayoutStack();
-  }
-
-  _escape(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
   }
 }

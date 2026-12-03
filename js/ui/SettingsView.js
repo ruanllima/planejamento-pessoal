@@ -1,5 +1,6 @@
 import { createCategory, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
 import { sanitizeHexColor } from '../domain/DateUtils.js';
+import { escapeHtml } from './domUtils.js';
 
 export const CATEGORY_COLOR_PALETTE = Object.freeze([
   '#16A34A', '#22C55E', '#34D399', '#3B82F6',
@@ -156,7 +157,7 @@ export class SettingsView {
 
       <div class="panel-card">
         <h2 class="field-label" style="margin-bottom:4px;">Destaques do Calendário</h2>
-        <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:12px;">
+        <p class="panel-helper-text">
           Pressione e segure um dia na visão Mês para fixar um emoji. Até 5 destaques com cores fixas.
         </p>
         <div class="hl-slots-grid" id="hl-slots-grid">
@@ -189,7 +190,7 @@ export class SettingsView {
               : ''
           }
         </div>
-        <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:12px;">
+        <p class="panel-helper-text">
           Apenas categorias nesta lista podem ser substituídas ao realocar (do menor peso para o maior). Categorias fora da lista não são sacrificáveis.
         </p>
         <div class="priority-list" id="global-priority-list">
@@ -904,6 +905,6 @@ export class SettingsView {
   }
 
   _escape(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return escapeHtml(str);
   }
 }

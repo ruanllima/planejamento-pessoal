@@ -1,5 +1,6 @@
 import { createRecurrence, EVENT_STATUS, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
 import { toDateStr } from '../domain/DateUtils.js';
+import { escapeHtml } from './domUtils.js';
 
 const DAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -28,7 +29,7 @@ export class RecurrencesView {
         <button type="button" class="btn btn-primary" id="btn-new-rec">+ Nova Recorrência</button>
       </header>
 
-      <h2 class="field-label" style="margin-bottom:10px;">Regras Ativas (${recurrences.length})</h2>
+      <h2 class="field-label section-heading">Regras Ativas (${recurrences.length})</h2>
       <div id="rec-list" class="log-list"></div>
     `;
 
@@ -64,8 +65,8 @@ export class RecurrencesView {
       item.style.setProperty('--cat-color', cat ? cat.color : '#64748B');
       item.innerHTML = `
         <div class="cat-struct-top">
-          <span class="cat-struct-title">${this._escape(rec.title)}</span>
-          <div style="display:flex; align-items:center; gap:6px;">
+          <span class="cat-struct-title">${escapeHtml(rec.title)}</span>
+          <div class="row-actions">
             <button type="button" class="btn btn-secondary btn-edit-rec">Editar</button>
             <button type="button" class="icon-action-btn btn-delete btn-del-rec" aria-label="Remover recorrência" title="Remover">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
@@ -75,7 +76,7 @@ export class RecurrencesView {
         <div class="cat-struct-rows">
           <div class="cat-struct-row">
             <span class="cat-struct-key">Categoria</span>
-            <span class="cat-struct-val">${cat ? this._escape(cat.name) : ''}</span>
+            <span class="cat-struct-val">${cat ? escapeHtml(cat.name) : ''}</span>
           </div>
           <div class="cat-struct-row">
             <span class="cat-struct-key">Frequência</span>
@@ -121,7 +122,7 @@ export class RecurrencesView {
       <div class="form-grid form-grid-2">
         <div class="field-group">
           <label class="field-label" for="modal-rec-title">Nome do Bloco</label>
-          <input class="input-control" id="modal-rec-title" type="text" required placeholder="Ex: Culto Dominical" value="${this._escape(draft.title)}" />
+          <input class="input-control" id="modal-rec-title" type="text" required placeholder="Ex: Culto Dominical" value="${escapeHtml(draft.title)}" />
         </div>
         <div class="field-group">
           <label class="field-label" for="modal-rec-cat">Categoria</label>
@@ -129,7 +130,7 @@ export class RecurrencesView {
             ${categories
               .map(
                 (c) =>
-                  `<option value="${c.id}" ${c.id === draft.category_id ? 'selected' : ''}>${this._escape(c.name)}</option>`
+                  `<option value="${c.id}" ${c.id === draft.category_id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
               )
               .join('')}
           </select>
@@ -172,8 +173,8 @@ export class RecurrencesView {
       </div>
 
       <div class="modal-footer-actions">
-        <button type="button" class="btn btn-secondary" style="flex:1;" id="modal-rec-cancel">Cancelar</button>
-        <button type="submit" class="btn btn-primary" style="flex:1;">Salvar</button>
+        <button type="button" class="btn btn-secondary flex-1" id="modal-rec-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary flex-1">Salvar</button>
       </div>
     `;
 
@@ -261,12 +262,12 @@ export class RecurrencesView {
     const wrap = document.createElement('div');
     wrap.className = 'form-grid';
     wrap.innerHTML = `
-      <p style="font-size:0.9rem; color:var(--text-secondary); line-height:1.5;">
-        Deseja realmente remover a regra recorrente <strong>${this._escape(rec.title)}</strong> e todas as suas ocorrências futuras na agenda?
+      <p class="modal-text-body">
+        Deseja realmente remover a regra recorrente <strong>${escapeHtml(rec.title)}</strong> e todas as suas ocorrências futuras na agenda?
       </p>
       <div class="modal-footer-actions">
-        <button type="button" class="btn btn-secondary" style="flex:1;" id="rec-del-cancel">Cancelar</button>
-        <button type="button" class="btn btn-danger" style="flex:1;" id="rec-del-confirm">Remover</button>
+        <button type="button" class="btn btn-secondary flex-1" id="rec-del-cancel">Cancelar</button>
+        <button type="button" class="btn btn-danger flex-1" id="rec-del-confirm">Remover</button>
       </div>
     `;
 
@@ -290,13 +291,5 @@ export class RecurrencesView {
     });
 
     this.modal.open('Confirmar remoção de recorrência', wrap);
-  }
-
-  _escape(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
   }
 }

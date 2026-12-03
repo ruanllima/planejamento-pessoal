@@ -117,15 +117,18 @@ export class ModalManager {
     }
   }
 
-  open(title, contentNodeOrHTML, { onDismiss = null } = {}) {
+  open(title, contentNodeOrText, { onDismiss = null } = {}) {
     this._onDismiss = onDismiss;
     this._previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.titleEl.textContent = title;
     this.bodyEl.innerHTML = '';
-    if (typeof contentNodeOrHTML === 'string') {
-      this.bodyEl.innerHTML = contentNodeOrHTML;
-    } else {
-      this.bodyEl.appendChild(contentNodeOrHTML);
+    if (contentNodeOrText instanceof Node) {
+      this.bodyEl.appendChild(contentNodeOrText);
+    } else if (typeof contentNodeOrText === 'string') {
+      const p = document.createElement('p');
+      p.className = 'modal-text-body';
+      p.textContent = contentNodeOrText;
+      this.bodyEl.appendChild(p);
     }
     document.documentElement.classList.add('modal-open');
     document.body.classList.add('modal-open');

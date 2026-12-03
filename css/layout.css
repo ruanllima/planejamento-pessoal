@@ -105,6 +105,10 @@
   font-weight: 700;
 }
 
+.nav-btn.active svg {
+  stroke-width: 2.3;
+}
+
 .nav-icon-wrap {
   position: relative;
   display: flex;

@@ -1,4 +1,5 @@
 import { createEvent, EVENT_STATUS, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
+import { escapeHtml } from './domUtils.js';
 import {
   addDays,
   formatDayMonth,
@@ -1216,10 +1217,6 @@ export class AgendaView {
   }
 
   _escape(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return escapeHtml(str);
   }
 }

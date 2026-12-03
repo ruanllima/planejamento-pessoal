@@ -1,5 +1,6 @@
 import { formatDayShort } from '../domain/DateUtils.js';
 import { SHIFTS } from '../domain/entities.js';
+import { escapeHtml } from './domUtils.js';
 
 export class CompensationsView {
   constructor({ container, repo, compensationEngine, modal, onStateChange, showToast }) {
@@ -24,13 +25,13 @@ export class CompensationsView {
         </div>
       </header>
 
-      <h2 class="field-label" style="margin-bottom:10px;">Fila de Revisão e Histórico (${activeLogs.length})</h2>
+      <h2 class="field-label section-heading">Fila de Revisão e Histórico (${activeLogs.length})</h2>
       <div class="log-list" id="comp-log-list"></div>
 
       ${
         activeLogs.length > 0
           ? `
-        <div class="panel-card" style="margin-top:20px; display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end;">
+        <div class="panel-card bulk-actions-card">
           ${
             hasPendingLogs
               ? `<button type="button" class="btn btn-success" id="btn-confirm-all">Confirmar todos</button>`
@@ -46,8 +47,9 @@ export class CompensationsView {
     const listEl = this.container.querySelector('#comp-log-list');
     if (activeLogs.length === 0) {
       listEl.innerHTML = `
-        <div class="panel-card" style="text-align:center; color:var(--text-secondary); padding:32px;">
-          Nenhuma compensação ativa no momento.
+        <div class="panel-card empty-state-card">
+          <p class="empty-state-title">Nenhuma compensação ativa</p>
+          <p class="empty-state-desc">Quando um turno for realocado automaticamente, ele aparecerá aqui para revisão.</p>
         </div>
       `;
       return;
@@ -76,18 +78,18 @@ export class CompensationsView {
       const chainHtml =
         log.chain_steps && log.chain_steps.length > 0
           ? `<div class="log-chain"><strong>Efeito Dominó Executado:</strong>${log.chain_steps
-              .map((s) => `<span>${this._escape(s)}</span>`)
+              .map((s) => `<span>${escapeHtml(s)}</span>`)
               .join('')}</div>`
           : '';
 
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div class="log-card-header">
           <span class="status-pill ${log.status === 'confirmed' ? 'realizado' : 'pendente'}">
             ${log.status === 'confirmed' ? 'Confirmado' : 'Aguardando Revisão'}
           </span>
-          <span style="font-size:0.72rem; color:var(--text-muted);">${new Date(log.created_at).toLocaleString('pt-BR')}</span>
+          <span class="log-card-date">${new Date(log.created_at).toLocaleString('pt-BR')}</span>
         </div>
-        <p class="log-reason">${this._escape(log.reason_human)}</p>
+        <p class="log-reason">${escapeHtml(log.reason_human)}</p>
         ${chainHtml}
         <div class="log-actions">
           ${
@@ -128,12 +130,12 @@ export class CompensationsView {
     const wrap = document.createElement('div');
     wrap.className = 'form-grid';
     wrap.innerHTML = `
-      <p style="font-size:0.9rem; color:var(--text-secondary); line-height:1.5;">
+      <p class="modal-text-body">
         Deseja desfazer todas as <strong>${totalCount}</strong> compensação(ões) ativa(s) e restaurar os turnos originais?
       </p>
       <div class="modal-footer-actions">
-        <button type="button" class="btn btn-secondary" style="flex:1;" id="undo-all-cancel">Cancelar</button>
-        <button type="button" class="btn btn-danger" style="flex:1;" id="undo-all-confirm">Desfazer todos</button>
+        <button type="button" class="btn btn-secondary flex-1" id="undo-all-cancel">Cancelar</button>
+        <button type="button" class="btn btn-danger flex-1" id="undo-all-confirm">Desfazer todos</button>
       </div>
     `;
 
@@ -150,27 +152,24 @@ export class CompensationsView {
 
   _openManualReallocateModal(log, alternatives) {
     const wrap = document.createElement('div');
-    wrap.style.display = 'flex';
-    wrap.style.flexDirection = 'column';
-    wrap.style.gap = '10px';
+    wrap.className = 'modal-option-list';
 
     if (alternatives.length === 0) {
-      wrap.innerHTML = `<p style="color:var(--text-secondary);">Não há outros turnos compatíveis disponíveis para esta categoria.</p>`;
+      wrap.innerHTML = `<p class="modal-text-body">Não há outros turnos compatíveis disponíveis para esta categoria.</p>`;
     } else {
       for (const plan of alternatives.slice(0, 6)) {
         const item = document.createElement('div');
-        item.className = 'panel-card';
-        item.style.marginBottom = '0';
+        item.className = 'panel-card modal-option-card';
         const shiftLabel = SHIFTS[plan.targetSlot.shift.toUpperCase()].label;
 
         item.innerHTML = `
-          <div style="font-weight:700; font-size:0.875rem; margin-bottom:4px;">
+          <div class="modal-option-title">
             ${formatDayShort(plan.targetSlot.date)} (${shiftLabel})
           </div>
-          <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;">
-            ${this._escape(plan.summary)}
+          <div class="modal-option-desc">
+            ${escapeHtml(plan.summary)}
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%;">Escolher este turno</button>
+          <button type="button" class="btn btn-primary w-full">Escolher este turno</button>
         `;
 
         item.querySelector('button').addEventListener('click', async () => {
@@ -185,12 +184,5 @@ export class CompensationsView {
     }
 
     this.modal.open('Próximos Turnos Disponíveis', wrap);
-  }
-
-  _escape(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
   }
 }
