@@ -729,11 +729,10 @@
   place-items: center;
   padding: 0;
   background: color-mix(in srgb, var(--cell-bg) 82%, #000000 18%);
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--cell-bg) 80%, white 20%);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   font-size: 0.72rem;
   line-height: 1;
-  transform: rotate(10deg);
   pointer-events: none;
 }
 
@@ -749,6 +748,7 @@
 
 [data-theme="light"] .month-cell-pin {
   background: color-mix(in srgb, var(--cell-bg) 92%, #0F172A 8%);
+  border-color: color-mix(in srgb, var(--cell-bg) 86%, #0F172A 14%);
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
 }
 
