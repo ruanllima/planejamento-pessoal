@@ -1,5 +1,5 @@
 import { createEvent, EVENT_STATUS, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
-import { escapeHtml } from './domUtils.js';
+import { escapeHtml, renderNormalizedEmoji } from './domUtils.js';
 import {
   addDays,
   formatDayMonth,
@@ -35,13 +35,16 @@ export class AgendaView {
     this._prevViewModeForPill = null;
     this.anchorDate = toDateStr(new Date());
     this._scrollToTodayPending = false;
-    this._pendingSwipeEnterDir = 0;
+    this._swipeCommitTimer = null;
     this._highlightBarEl = null;
     this._highlightBarCleanup = null;
     this._suppressNextCellClick = false;
+    this._latestTodayStr = toDateStr(new Date());
+    this._latestDayHighlights = {};
 
     window.addEventListener('resize', () => {
       this._positionViewModePill();
+      this._syncCarouselRestPosition();
       this._closeHighlightBar();
     }, { passive: true });
     this._bindContentSwipe();
@@ -58,37 +61,35 @@ export class AgendaView {
 
   async render() {
     this._closeHighlightBar();
+    if (this._swipeCommitTimer) {
+      clearTimeout(this._swipeCommitTimer);
+      this._swipeCommitTimer = null;
+    }
+
     const todayStr = toDateStr(new Date());
     const [categories, settings, dayHighlights] = await Promise.all([
       this.repo.getCategories(),
       this.repo.getSettings(),
       this.repo.getDayHighlights()
     ]);
+    this._latestTodayStr = todayStr;
+    this._latestDayHighlights = dayHighlights;
     const catMap = new Map(categories.map((c) => [c.id, c]));
 
-    let visibleDates = [];
-    if (this.viewMode === 'day') {
-      visibleDates = [this.anchorDate];
-    } else if (this.viewMode === 'week') {
-      visibleDates = getWeekDates(this.anchorDate);
-    } else {
-      const d = parseDateStr(this.anchorDate);
-      visibleDates = getMonthGridDates(d.getFullYear(), d.getMonth()).map((x) => x.dateStr);
-    }
+    const prevAnchor = this._shiftDateForView(this.anchorDate, -1);
+    const nextAnchor = this._shiftDateForView(this.anchorDate, 1);
+    const allDates = [
+      ...this._getVisibleDatesFor(prevAnchor),
+      ...this._getVisibleDatesFor(this.anchorDate),
+      ...this._getVisibleDatesFor(nextAnchor)
+    ];
+    const uniqueDates = [...new Set(allDates)];
 
-    await this.recurrenceService.ensureEventsForRange(visibleDates);
+    await this.recurrenceService.ensureEventsForRange(uniqueDates);
     const events = await this.repo.getEvents();
 
     this._ensureShell();
-
-    const titleEl = this.container.querySelector('.agenda-month-year');
-    if (titleEl) {
-      titleEl.textContent = this._getFixedMonthYearTitle();
-    }
-    const coadjuvantsHost = this.container.querySelector('#agenda-coadjuvants-host');
-    if (coadjuvantsHost) {
-      coadjuvantsHost.innerHTML = this._renderHeaderCoadjuvants(todayStr, dayHighlights);
-    }
+    this._updateHeaderDisplay(todayStr, dayHighlights);
 
     this.container.querySelectorAll('#view-mode-slider .seg-btn[data-mode]').forEach((btn) => {
       const isActive = btn.dataset.mode === this.viewMode;
@@ -99,42 +100,100 @@ export class AgendaView {
     this._positionViewModePill();
 
     const contentEl = this.container.querySelector('#agenda-content');
-    if (contentEl) {
-      contentEl.innerHTML = '';
-      if (this._pendingSwipeEnterDir !== 0) {
-        const enterOffset = this._pendingSwipeEnterDir * 20;
-        this._pendingSwipeEnterDir = 0;
-        contentEl.style.transition = 'none';
-        contentEl.style.opacity = '0.72';
-        contentEl.style.transform = `translate3d(${enterOffset}px, 0, 0)`;
-        requestAnimationFrame(() => {
-          contentEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
-          contentEl.style.transform = 'translate3d(0, 0, 0)';
-          contentEl.style.opacity = '1';
-        });
-      } else {
-        contentEl.style.transition = '';
-        contentEl.style.transform = '';
-        contentEl.style.opacity = '';
-      }
+    if (!contentEl) return;
+
+    contentEl.innerHTML = '';
+    const viewport = document.createElement('div');
+    viewport.className = 'agenda-carousel-viewport';
+    const track = document.createElement('div');
+    track.className = 'agenda-carousel-track';
+
+    const panes = [
+      { anchor: prevAnchor, isCenter: false },
+      { anchor: this.anchorDate, isCenter: true },
+      { anchor: nextAnchor, isCenter: false }
+    ];
+
+    let centerPaneEl = null;
+    for (const item of panes) {
+      const paneEl = document.createElement('div');
+      paneEl.className = `agenda-carousel-pane ${item.isCenter ? 'is-center' : 'is-neighbor'}`;
+      this._renderPaneContent(paneEl, item.anchor, events, categories, catMap, settings, todayStr, dayHighlights);
+      if (item.isCenter) centerPaneEl = paneEl;
+      track.appendChild(paneEl);
     }
 
-    if (this.viewMode === 'day') {
-      this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
-    } else if (this.viewMode === 'week') {
-      this._renderWeekView(contentEl, visibleDates, events, catMap, settings, todayStr, dayHighlights);
-      if (this._scrollToTodayPending) {
-        this._scrollToTodayPending = false;
-        const todayCard = contentEl.querySelector('.day-row-card.is-today');
-        if (todayCard) {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => this._scrollCardToVisualCenter(todayCard));
-          });
-        }
-      }
-    } else {
-      this._renderMonthView(contentEl, events, categories, catMap, settings, todayStr, dayHighlights);
+    viewport.appendChild(track);
+    contentEl.appendChild(viewport);
+
+    this._syncCarouselRestPosition();
+    if (centerPaneEl) {
+      track.style.setProperty('--center-pane-h', `${Math.max(centerPaneEl.offsetHeight + 16, 320)}px`);
     }
+
+    if (this.viewMode === 'week' && this._scrollToTodayPending && centerPaneEl) {
+      this._scrollToTodayPending = false;
+      const todayCard = centerPaneEl.querySelector('.day-row-card.is-today');
+      if (todayCard) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => this._scrollCardToVisualCenter(todayCard));
+        });
+      }
+    }
+  }
+
+  _shiftDateForView(dateStr, direction) {
+    if (this.viewMode === 'day') {
+      return addDays(dateStr, direction);
+    }
+    if (this.viewMode === 'week') {
+      return addDays(dateStr, direction * 7);
+    }
+    const d = parseDateStr(dateStr);
+    d.setMonth(d.getMonth() + direction);
+    return toDateStr(d);
+  }
+
+  _getVisibleDatesFor(anchor) {
+    if (this.viewMode === 'day') {
+      return [anchor];
+    }
+    if (this.viewMode === 'week') {
+      return getWeekDates(anchor);
+    }
+    const d = parseDateStr(anchor);
+    return getMonthGridDates(d.getFullYear(), d.getMonth()).map((x) => x.dateStr);
+  }
+
+  _renderPaneContent(paneEl, paneAnchor, events, categories, catMap, settings, todayStr, dayHighlights) {
+    if (this.viewMode === 'day') {
+      this._renderDayView(paneEl, paneAnchor, events, catMap, settings);
+    } else if (this.viewMode === 'week') {
+      this._renderWeekView(paneEl, getWeekDates(paneAnchor), events, catMap, settings, todayStr, dayHighlights);
+    } else {
+      this._renderMonthView(paneEl, paneAnchor, events, categories, catMap, settings, todayStr, dayHighlights);
+    }
+  }
+
+  _updateHeaderDisplay(todayStr = this._latestTodayStr, dayHighlights = this._latestDayHighlights) {
+    const titleEl = this.container.querySelector('.agenda-month-year');
+    if (titleEl) {
+      titleEl.textContent = this._getFixedMonthYearTitle();
+    }
+    const coadjuvantsHost = this.container.querySelector('#agenda-coadjuvants-host');
+    if (coadjuvantsHost) {
+      coadjuvantsHost.innerHTML = this._renderHeaderCoadjuvants(todayStr, dayHighlights);
+    }
+  }
+
+  _syncCarouselRestPosition() {
+    const viewport = this.container.querySelector('.agenda-carousel-viewport');
+    const track = this.container.querySelector('.agenda-carousel-track');
+    if (!viewport || !track) return;
+    const width = viewport.clientWidth;
+    if (width <= 0) return;
+    track.style.transition = 'none';
+    track.style.transform = `translate3d(${-width}px, 0, 0)`;
   }
 
   _ensureShell() {
@@ -188,7 +247,7 @@ export class AgendaView {
       const isToday = this.anchorDate === todayStr;
       const dayHighlight = dayHighlights[this.anchorDate];
       const emojiHtml = dayHighlight
-        ? `<span class="header-coadjuvant-emoji" aria-label="Destaque do dia">${this._escape(dayHighlight.emoji)}</span>`
+        ? renderNormalizedEmoji(dayHighlight.emoji, 'header-coadjuvant-emoji', 'aria-label="Destaque do dia"')
         : '';
       return `
         <div class="header-coadjuvant-group" aria-live="polite">
@@ -326,97 +385,141 @@ export class AgendaView {
   }
 
   _navigatePeriod(direction) {
-    if (this.viewMode === 'day') {
-      this.anchorDate = addDays(this.anchorDate, direction);
-    } else if (this.viewMode === 'week') {
-      this.anchorDate = addDays(this.anchorDate, direction * 7);
-    } else {
-      const d = parseDateStr(this.anchorDate);
-      d.setMonth(d.getMonth() + direction);
-      this.anchorDate = toDateStr(d);
+    const wasCommitting = Boolean(this._swipeCommitTimer);
+    if (this._swipeCommitTimer) {
+      clearTimeout(this._swipeCommitTimer);
+      this._swipeCommitTimer = null;
     }
+
+    const viewport = this.container.querySelector('.agenda-carousel-viewport');
+    const track = this.container.querySelector('.agenda-carousel-track');
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!wasCommitting && viewport && track && !reducedMotion && viewport.clientWidth > 0) {
+      const w = viewport.clientWidth;
+      const targetX = direction === 1 ? -2 * w : 0;
+      this.anchorDate = this._shiftDateForView(this.anchorDate, direction);
+      this._updateHeaderDisplay();
+      track.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+      this._swipeCommitTimer = setTimeout(() => {
+        this._swipeCommitTimer = null;
+        this.render();
+      }, 265);
+      return;
+    }
+
+    this.anchorDate = this._shiftDateForView(this.anchorDate, direction);
     this.render();
   }
 
   _bindContentSwipe() {
     let startX = 0;
     let startY = 0;
-    let startTime = 0;
-    let lastDx = 0;
+    let lastX = 0;
+    let prevX = 0;
+    let lastTime = 0;
+    let prevTime = 0;
+    let viewportWidth = 0;
     let lockedAxis = null;
-    let activeContent = null;
+    let activeTrack = null;
 
-    const resetSwipeVisual = (el) => {
-      if (!el) return;
-      el.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
-      el.style.transform = 'translate3d(0, 0, 0)';
+    const snapBackToCenter = (track, w) => {
+      if (!track || w <= 0) return;
+      track.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      track.style.transform = `translate3d(${-w}px, 0, 0)`;
     };
 
     this.container.addEventListener('touchstart', (e) => {
-      if (this._highlightBarEl) return;
+      if (this._highlightBarEl || this._swipeCommitTimer) return;
       if (e.touches.length !== 1) return;
-      const contentEl = e.target.closest('#agenda-content');
-      if (!contentEl) return;
       if (e.target.closest('input, textarea, select')) return;
 
+      const viewport = e.target.closest('.agenda-carousel-viewport');
+      const track = viewport?.querySelector('.agenda-carousel-track');
+      if (!viewport || !track) return;
+
       const touch = e.touches[0];
+      const now = performance.now();
       startX = touch.clientX;
       startY = touch.clientY;
-      startTime = Date.now();
-      lastDx = 0;
+      lastX = touch.clientX;
+      prevX = touch.clientX;
+      lastTime = now;
+      prevTime = now;
+      viewportWidth = viewport.clientWidth;
       lockedAxis = null;
-      activeContent = contentEl;
+      activeTrack = track;
     }, { passive: true });
 
     this.container.addEventListener('touchmove', (e) => {
-      if (!activeContent || e.touches.length !== 1) return;
+      if (!activeTrack || e.touches.length !== 1) return;
       const touch = e.touches[0];
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
-      lastDx = dx;
 
       if (lockedAxis === null) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        lockedAxis = Math.abs(dy) >= Math.abs(dx) * 0.85 ? 'y' : 'x';
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        lockedAxis = Math.abs(dy) >= Math.abs(dx) * 0.9 ? 'y' : 'x';
       }
 
-      if (lockedAxis === 'x') {
-        const clamped = Math.max(-36, Math.min(36, dx * 0.24));
-        activeContent.style.transition = 'none';
-        activeContent.style.transform = `translate3d(${clamped}px, 0, 0)`;
+      const now = performance.now();
+      if (now - lastTime >= 16) {
+        prevX = lastX;
+        prevTime = lastTime;
+        lastX = touch.clientX;
+        lastTime = now;
+      } else {
+        lastX = touch.clientX;
+      }
+
+      if (lockedAxis === 'x' && viewportWidth > 0) {
+        const clampedDx = Math.max(-viewportWidth, Math.min(viewportWidth, dx));
+        activeTrack.style.transition = 'none';
+        activeTrack.style.transform = `translate3d(${-viewportWidth + clampedDx}px, 0, 0)`;
       }
     }, { passive: true });
 
     const finishSwipe = () => {
-      if (!activeContent) return;
-      const el = activeContent;
+      if (!activeTrack) return;
+      const track = activeTrack;
       const axis = lockedAxis;
-      const dx = lastDx;
-      const elapsed = Date.now() - startTime;
-      activeContent = null;
+      const w = viewportWidth;
+      const dx = lastX - startX;
+      const dt = Math.max(16, performance.now() - prevTime);
+      const velocity = (lastX - prevX) / dt; // px/ms
+
+      activeTrack = null;
       lockedAxis = null;
-      lastDx = 0;
 
-      if (axis !== 'x') return;
+      if (axis !== 'x' || w <= 0) return;
 
-      const passed = Math.abs(dx) >= 52 || (Math.abs(dx) >= 32 && elapsed < 260);
-      if (passed) {
+      const draggedFar = Math.abs(dx) > w * 0.28 && velocity * dx >= -0.18;
+      const quickFlick = Math.abs(dx) > 28 && Math.abs(velocity) > 0.34 && Math.sign(velocity) === Math.sign(dx);
+
+      if (draggedFar || quickFlick) {
         const direction = dx < 0 ? 1 : -1;
-        this._pendingSwipeEnterDir = direction;
-        this._navigatePeriod(direction);
+        const targetX = direction === 1 ? -2 * w : 0;
+        this.anchorDate = this._shiftDateForView(this.anchorDate, direction);
+        this._updateHeaderDisplay();
+        track.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+        track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+        this._swipeCommitTimer = setTimeout(() => {
+          this._swipeCommitTimer = null;
+          this.render();
+        }, 265);
       } else {
-        resetSwipeVisual(el);
+        snapBackToCenter(track, w);
       }
     };
 
     this.container.addEventListener('touchend', finishSwipe, { passive: true });
     this.container.addEventListener('touchcancel', () => {
-      if (activeContent) {
-        resetSwipeVisual(activeContent);
+      if (activeTrack && lockedAxis === 'x') {
+        snapBackToCenter(activeTrack, viewportWidth);
       }
-      activeContent = null;
+      activeTrack = null;
       lockedAxis = null;
-      lastDx = 0;
     }, { passive: true });
   }
 
@@ -432,7 +535,7 @@ export class AgendaView {
       const dateLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
       const hl = dayHighlights[dateStr];
       const hlHtml = hl
-        ? `<span class="week-day-highlight-emoji" aria-label="Destaque do dia">${this._escape(hl.emoji)}</span>`
+        ? renderNormalizedEmoji(hl.emoji, 'week-day-highlight-emoji', 'aria-label="Destaque do dia"')
         : '';
 
       dayCard.innerHTML = `
@@ -517,8 +620,8 @@ export class AgendaView {
     container.appendChild(list);
   }
 
- _renderMonthView(container, events, categories, catMap, settings, todayStr, dayHighlights = {}) {
-    const d = parseDateStr(this.anchorDate);
+ _renderMonthView(container, monthAnchorDate, events, categories, catMap, settings, todayStr, dayHighlights = {}) {
+    const d = parseDateStr(monthAnchorDate);
     const cells = getMonthGridDates(d.getFullYear(), d.getMonth());
 
     const activeMonthDays = cells
@@ -553,7 +656,7 @@ export class AgendaView {
 
               const summaryHl = dayHighlights[cell.dateStr];
               const summaryEmojiHtml = summaryHl
-                ? `<span class="month-summary-emoji" aria-hidden="true">${this._escape(summaryHl.emoji)}</span>`
+                ? renderNormalizedEmoji(summaryHl.emoji, 'month-summary-emoji', 'aria-hidden="true"')
                 : '';
 
               return `
@@ -636,7 +739,7 @@ export class AgendaView {
       }).join('');
 
       const pinHtml = cellHighlight
-        ? `<span class="month-cell-pin" aria-hidden="true">${this._escape(cellHighlight.emoji)}</span>`
+        ? renderNormalizedEmoji(cellHighlight.emoji, 'month-cell-pin', 'aria-hidden="true"')
         : '';
 
       btn.innerHTML = `
@@ -1148,7 +1251,7 @@ export class AgendaView {
       const optBtn = document.createElement('button');
       optBtn.type = 'button';
       optBtn.className = `day-highlight-bar-btn ${isSelected ? 'is-active' : ''}`;
-      optBtn.textContent = slot.emoji;
+      optBtn.innerHTML = renderNormalizedEmoji(slot.emoji);
       optBtn.setAttribute('aria-label', isSelected ? `Remover destaque ${slot.emoji}` : `Destacar com ${slot.emoji}`);
       optBtn.addEventListener('click', async (e) => {
         e.stopPropagation();

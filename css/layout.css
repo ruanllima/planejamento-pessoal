@@ -93,20 +93,11 @@
   justify-content: center;
   border-radius: var(--radius-full);
   color: var(--text-secondary);
-  transition: color var(--transition-fast), transform var(--transition-fast);
-}
-
-.nav-btn:active {
-  transform: scale(0.94);
+  transition: color var(--transition-fast);
 }
 
 .nav-btn.active {
   color: var(--text-primary);
-  font-weight: 700;
-}
-
-.nav-btn.active svg {
-  stroke-width: 2.3;
 }
 
 .nav-icon-wrap {

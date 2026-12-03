@@ -1,6 +1,6 @@
 import { createCategory, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
 import { sanitizeHexColor } from '../domain/DateUtils.js';
-import { escapeHtml } from './domUtils.js';
+import { escapeHtml, renderNormalizedEmoji } from './domUtils.js';
 
 export const CATEGORY_COLOR_PALETTE = Object.freeze([
   '#16A34A', '#22C55E', '#34D399', '#3B82F6',
@@ -172,7 +172,7 @@ export class SettingsView {
                   data-tone="${slot.id}"
                   aria-label="${filled ? `Editar destaque ${slot.label} (${slot.emoji})` : `Adicionar emoji ao destaque ${slot.label}`}"
                 >
-                  ${filled ? `<span class="hl-slot-emoji">${this._escape(slot.emoji)}</span>` : `<span class="hl-slot-plus" aria-hidden="true">+</span>`}
+                  ${filled ? renderNormalizedEmoji(slot.emoji, 'hl-slot-emoji') : `<span class="hl-slot-plus" aria-hidden="true">+</span>`}
                   <span class="hl-slot-dot" aria-hidden="true"></span>
                 </button>
               `;
@@ -828,7 +828,7 @@ export class SettingsView {
         <div class="emoji-picker-header">
           <div class="emoji-picker-preview">
             <span class="emoji-picker-preview-chip ${hasEmoji ? '' : 'is-empty'}" data-tone="${slot.id}">
-              ${hasEmoji ? this._escape(slot.emoji) : '+'}
+              ${hasEmoji ? renderNormalizedEmoji(slot.emoji) : '+'}
             </span>
             <div>
               <div style="font-size:0.84rem; font-weight:700; color:var(--text-primary);">Tom ${this._escape(slot.label)}</div>
@@ -870,7 +870,7 @@ export class SettingsView {
                   data-emoji-val="${em}"
                   role="option"
                   aria-selected="${slot.emoji === em}"
-                >${em}</button>
+                >${renderNormalizedEmoji(em)}</button>
               `
             )
             .join('')}

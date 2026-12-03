@@ -6,3 +6,70 @@ export function escapeHtml(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+const emojiScaleCache = new Map();
+
+/**
+ * Mede a caixa visual real (pixels não transparentes) de cada emoji em relação à estrela (⭐)
+ * para compensar emojis naturalmente superdimensionados na fonte do sistema (ex.: ❤️).
+ */
+export function getEmojiOpticalScale(emoji) {
+  if (!emoji) return 1;
+  if (emojiScaleCache.has(emoji)) return emojiScaleCache.get(emoji);
+
+  let scale = 1;
+  try {
+    const canvas = document.createElement('canvas');
+    const size = 36;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      const measureBox = (ch) => {
+        ctx.clearRect(0, 0, size, size);
+        ctx.font = '24px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ch, size / 2, size / 2);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        let minX = size;
+        let minY = size;
+        let maxX = -1;
+        let maxY = -1;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (data[(y * size + x) * 4 + 3] > 20) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) return 0;
+        return Math.max(maxX - minX + 1, maxY - minY + 1);
+      };
+
+      const refSize = measureBox('⭐');
+      const targetSize = measureBox(emoji);
+      if (refSize > 0 && targetSize > 0) {
+        scale = Math.max(0.74, Math.min(1.06, refSize / targetSize));
+      }
+    }
+  } catch (_) {
+    scale = 1;
+  }
+
+  emojiScaleCache.set(emoji, scale);
+  return scale;
+}
+
+export function renderNormalizedEmoji(emoji, className = '', extraAttrs = '') {
+  const scale = getEmojiOpticalScale(emoji);
+  const styleAttr = Math.abs(scale - 1) > 0.02
+    ? ` style="--emoji-scale:${scale.toFixed(3)};"`
+    : '';
+  const cls = className ? `emoji-glyph ${className}` : 'emoji-glyph';
+  const attrs = extraAttrs ? ` ${extraAttrs}` : '';
+  return `<span class="${cls}"${styleAttr}${attrs}>${escapeHtml(emoji)}</span>`;
+}
