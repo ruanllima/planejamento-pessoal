@@ -46,22 +46,6 @@
   overflow: hidden;
 }
 
-.app-nav::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(
-    120% 90% at var(--lg-pointer-x, 50%) 0%,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.04) 48%,
-    transparent 75%
-  );
-  opacity: 0.85;
-  transition: opacity var(--transition-fast);
-}
-
 .nav-brand {
   display: none;
 }
@@ -157,10 +141,6 @@
     flex-direction: column;
     gap: var(--space-6);
     flex-shrink: 0;
-  }
-
-  .app-nav::before {
-    display: none;
   }
 
   .nav-brand {

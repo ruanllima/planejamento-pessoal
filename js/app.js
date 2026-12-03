@@ -85,7 +85,7 @@ class RitmApp {
 
   _bindLiquidGlassSpecular() {
     const updateGlassPointer = (clientX, clientY, target) => {
-      const surface = target?.closest?.('.app-nav, .modal-sheet, .toast-card, .segmented-control');
+      const surface = target?.closest?.('.modal-sheet, .toast-card, .segmented-control');
       if (!surface) return;
       const rect = surface.getBoundingClientRect();
       const x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 100;
