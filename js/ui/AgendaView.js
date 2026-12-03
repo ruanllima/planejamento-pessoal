@@ -47,6 +47,7 @@ export class AgendaView {
       this._syncCarouselRestPosition();
       this._closeHighlightBar();
     }, { passive: true });
+    window.addEventListener('scroll', () => this._syncScrollTopButton(), { passive: true });
     this._bindContentSwipe();
   }
 
@@ -127,6 +128,7 @@ export class AgendaView {
     contentEl.appendChild(viewport);
 
     this._syncCarouselRestPosition();
+    this._syncScrollTopButton();
     if (centerPaneEl) {
       track.style.setProperty('--center-pane-h', `${Math.max(centerPaneEl.offsetHeight + 16, 320)}px`);
     }
@@ -239,8 +241,30 @@ export class AgendaView {
       </header>
 
       <div id="agenda-content"></div>
+      <button type="button" class="scroll-top-fab" id="agenda-scroll-top" aria-label="Voltar ao topo do calendário" title="Voltar ao topo" aria-hidden="true" tabindex="-1">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
     `;
     this._bindHeaderEvents();
+    const scrollTopBtn = this.container.querySelector('#agenda-scroll-top');
+    if (scrollTopBtn) {
+      scrollTopBtn.addEventListener('click', () => {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+      });
+    }
+  }
+
+  _syncScrollTopButton() {
+    const btn = this.container.querySelector('#agenda-scroll-top');
+    if (!btn) return;
+    const isAgendaVisible = !this.container.classList.contains('hidden');
+    const show = isAgendaVisible && window.scrollY > 280;
+    btn.classList.toggle('is-visible', show);
+    btn.setAttribute('aria-hidden', String(!show));
+    btn.tabIndex = show ? 0 : -1;
   }
 
   _getFixedMonthYearTitle() {
@@ -676,9 +700,9 @@ export class AgendaView {
               return `
                 <div class="month-summary-row ${isToday ? 'is-today' : ''}" data-date="${cell.dateStr}" role="button" tabindex="0" aria-label="Abrir compromissos de ${weekdayAbbr} ${cell.dayNum}">
                   <div class="month-summary-date-col">
-                    ${summaryEmojiHtml}
                     <span class="month-summary-weekday">${weekdayAbbr}</span>
                     <span class="month-summary-daynum ${isToday ? 'is-today' : ''}">${cell.dayNum}</span>
+                    ${summaryEmojiHtml}
                   </div>
                   <div class="month-summary-cols">${colsHtml}</div>
                 </div>
