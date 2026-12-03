@@ -1,5 +1,5 @@
 import { createEvent, EVENT_STATUS, SHIFT_ORDER, SHIFTS } from '../domain/entities.js';
-import { escapeHtml, getContrastInkColor, renderNormalizedEmoji } from './domUtils.js';
+import { escapeHtml, renderNormalizedEmoji } from './domUtils.js';
 import {
   addDays,
   formatDayMonth,
@@ -627,7 +627,7 @@ export class AgendaView {
     container.appendChild(list);
   }
 
- _renderMonthView(container, monthAnchorDate, events, categories, catMap, settings, todayStr, dayHighlights = {}) {
+  _renderMonthView(container, monthAnchorDate, events, categories, catMap, settings, todayStr, dayHighlights = {}) {
     const d = parseDateStr(monthAnchorDate);
     const cells = getMonthGridDates(d.getFullYear(), d.getMonth());
 
@@ -645,28 +645,28 @@ export class AgendaView {
       <section class="month-summary-card" aria-label="Dias com compromissos no mês">
         <div class="month-summary-list">
           ${activeMonthDays
-            .map(({ cell, dayEvents }) => {
-              const isToday = cell.dateStr === todayStr;
-              const weekdayAbbr = getWeekdayLabel(cell.dateStr);
-              const colsHtml = SHIFT_ORDER.map((shiftId) => {
-                const shiftMeta = SHIFTS[shiftId.toUpperCase()];
-                const ev = dayEvents.find((e) => e.shift === shiftId);
-                if (!ev) {
-                  return `<span class="month-summary-slot is-empty" aria-hidden="true"></span>`;
-                }
-                const cat = catMap.get(ev.category_id);
-                const color = cat ? cat.color : '#64748B';
-                const cleanTitle = ev.title.replace(/\s*\(Compensação\)/gi, '').trim();
-                const isFailed = ev.status === EVENT_STATUS.FAILED && !isEventInFuture(ev);
-                return `<span class="month-summary-slot ${isFailed ? 'is-failed' : ''}" style="--cat-color:${color};" title="${shiftMeta.label}: ${this._escape(cleanTitle)}">${this._escape(cleanTitle)}</span>`;
-              }).join('');
+          .map(({ cell, dayEvents }) => {
+            const isToday = cell.dateStr === todayStr;
+            const weekdayAbbr = getWeekdayLabel(cell.dateStr);
+            const colsHtml = SHIFT_ORDER.map((shiftId) => {
+              const shiftMeta = SHIFTS[shiftId.toUpperCase()];
+              const ev = dayEvents.find((e) => e.shift === shiftId);
+              if (!ev) {
+                return `<span class="month-summary-slot is-empty" aria-hidden="true"></span>`;
+              }
+              const cat = catMap.get(ev.category_id);
+              const color = cat ? cat.color : '#64748B';
+              const cleanTitle = ev.title.replace(/\s*\(Compensação\)/gi, '').trim();
+              const isFailed = ev.status === EVENT_STATUS.FAILED && !isEventInFuture(ev);
+              return `<span class="month-summary-slot ${isFailed ? 'is-failed' : ''}" style="--cat-color:${color};" title="${shiftMeta.label}: ${this._escape(cleanTitle)}">${this._escape(cleanTitle)}</span>`;
+            }).join('');
 
-              const summaryHl = dayHighlights[cell.dateStr];
-              const summaryEmojiHtml = summaryHl
-                ? `<span class="month-summary-emoji" aria-hidden="true">${renderNormalizedEmoji(summaryHl.emoji)}</span>`
-                : '';
+            const summaryHl = dayHighlights[cell.dateStr];
+            const summaryEmojiHtml = summaryHl
+              ? `<span class="month-summary-emoji" aria-hidden="true">${renderNormalizedEmoji(summaryHl.emoji)}</span>`
+              : '';
 
-              return `
+            return `
                 <div class="month-summary-row ${isToday ? 'is-today' : ''}" data-date="${cell.dateStr}" role="button" tabindex="0" aria-label="Abrir compromissos de ${weekdayAbbr} ${cell.dayNum}">
                   <div class="month-summary-date-col">
                     ${summaryEmojiHtml}
@@ -676,8 +676,8 @@ export class AgendaView {
                   <div class="month-summary-cols">${colsHtml}</div>
                 </div>
               `;
-            })
-            .join('')}
+          })
+          .join('')}
         </div>
       </section>
     `
@@ -690,15 +690,15 @@ export class AgendaView {
         <span class="month-legend-title">Categorias</span>
         <div class="month-legend-items">
           ${categories
-            .map(
-              (c) => `
+          .map(
+            (c) => `
               <span class="month-legend-item" style="--cat-color:${c.color};">
                 <span class="month-legend-dot"></span>
                 <span>${this._escape(c.name)}</span>
               </span>
             `
-            )
-            .join('')}
+          )
+          .join('')}
         </div>
       </section>
     `
@@ -734,13 +734,12 @@ export class AgendaView {
         }
         const cat = catMap.get(ev.category_id);
         const color = cat ? cat.color : '#64748B';
-        const fgColor = getContrastInkColor(color);
         const cleanTitle = ev.title.replace(/\s*\(Compensação\)/gi, '').trim();
         const isFailed = ev.status === EVENT_STATUS.FAILED && !isEventInFuture(ev);
         return `
           <span
             class="month-shift-slot ${isFailed ? 'failed' : ''}"
-            style="grid-row:${rowIdx + 1}; --cat-color:${color}; --cat-fg:${fgColor};"
+            style="grid-row:${rowIdx + 1}; --cat-color:${color};"
             title="${SHIFTS[shiftId.toUpperCase()].label}: ${this._escape(cleanTitle)}"
           >${this._escape(cleanTitle)}</span>
         `;
@@ -1034,15 +1033,15 @@ export class AgendaView {
         <span class="field-label">Categoria</span>
         <div class="quick-cat-grid" id="quick-cat-list">
           ${categories
-            .map(
-              (c) => `
+        .map(
+          (c) => `
               <button type="button" class="quick-cat-btn ${c.id === selectedCatId ? 'selected' : ''}" data-cat-id="${c.id}" style="--cat-color:${c.color};">
                 <span class="cat-dot"></span>
                 <span>${this._escape(c.name)}</span>
               </button>
             `
-            )
-            .join('')}
+        )
+        .join('')}
         </div>
       </div>
 
@@ -1051,24 +1050,22 @@ export class AgendaView {
         <input class="input-control" id="ev-title" type="text" required value="${this._escape(initialTitle)}" />
       </div>
 
-      ${
-        isEdit
-          ? `
+      ${isEdit
+        ? `
       <div class="field-group">
         <label class="field-label" for="ev-shift">Turno</label>
         <select class="input-control" id="ev-shift">
           ${SHIFT_ORDER.map((sId) => {
-            const s = SHIFTS[sId.toUpperCase()];
-            return `<option value="${sId}" ${sId === eventDraft.shift ? 'selected' : ''}>${s.label}</option>`;
-          }).join('')}
+          const s = SHIFTS[sId.toUpperCase()];
+          return `<option value="${sId}" ${sId === eventDraft.shift ? 'selected' : ''}>${s.label}</option>`;
+        }).join('')}
         </select>
       </div>`
-          : ''
+        : ''
       }
 
-      ${
-        is24h
-          ? `
+      ${is24h
+        ? `
       <div class="form-grid form-grid-2">
         <div class="field-group">
           <label class="field-label" for="ev-start">Início</label>
@@ -1079,7 +1076,7 @@ export class AgendaView {
           <input class="input-control" id="ev-end" type="time" value="${eventDraft.end_time || '10:00'}" />
         </div>
       </div>`
-          : ''
+        : ''
       }
 
       <label class="event-lock-toggle" for="ev-untouchable">
@@ -1206,7 +1203,7 @@ export class AgendaView {
         clearTimers();
         this._suppressNextCellClick = true;
         if (navigator.vibrate) {
-          try { navigator.vibrate(12); } catch (_) {}
+          try { navigator.vibrate(12); } catch (_) { }
         }
         this._openHighlightBar(cellEl, dateStr, currentHighlight, settings);
       }, 420);
