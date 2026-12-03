@@ -23,72 +23,34 @@ export class RecurrencesView {
       <header class="view-header">
         <div>
           <h1 class="view-title">Recorrências</h1>
-          <p class="view-subtitle">Padrões semanais ou mensais aplicados dinamicamente sem duplicar dados</p>
+          <p class="view-subtitle">Padrões semanais ou mensais aplicados automaticamente na agenda</p>
         </div>
+        <button type="button" class="btn btn-primary" id="btn-new-rec">+ Nova Recorrência</button>
       </header>
-
-      <div class="panel-card">
-        <h2 class="field-label" style="margin-bottom:12px;">Criar Nova Regra Recorrente</h2>
-        <form id="rec-form" class="form-grid">
-          <div class="form-grid form-grid-2">
-            <div class="field-group">
-              <label class="field-label" for="rec-title">Nome do Bloco</label>
-              <input class="input-control" id="rec-title" type="text" required placeholder="Ex: Culto Dominical" />
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="rec-cat">Categoria</label>
-              <select class="input-control" id="rec-cat">
-                ${categories.map((c) => `<option value="${c.id}">${this._escape(c.name)}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-
-          <div class="form-grid form-grid-2">
-            <div class="field-group">
-              <label class="field-label" for="rec-freq">Frequência</label>
-              <select class="input-control" id="rec-freq">
-                <option value="weekly">Semanal (Dias da semana)</option>
-                <option value="monthly">Mensal (Dia fixo do mês)</option>
-              </select>
-            </div>
-            <div class="field-group" id="rec-dom-group" style="display:none;">
-              <label class="field-label" for="rec-dom">Dia do Mês (1 a 31)</label>
-              <input class="input-control" id="rec-dom" type="number" min="1" max="31" value="1" />
-            </div>
-          </div>
-
-          <div class="field-group" id="rec-dow-group">
-            <span class="field-label">Dias da Semana</span>
-            <div class="checkbox-pills" id="rec-dow-pills">
-              ${DAYS_PT.map(
-                (name, idx) =>
-                  `<button type="button" class="pill-toggle ${idx === 0 ? 'selected' : ''}" data-dow="${idx}" aria-pressed="${idx === 0}">${name}</button>`
-              ).join('')}
-            </div>
-          </div>
-
-          <div class="field-group">
-            <span class="field-label">Turnos Aplicados</span>
-            <div class="checkbox-pills" id="rec-shift-pills">
-              ${SHIFT_ORDER.map((sId) => {
-                const s = SHIFTS[sId.toUpperCase()];
-                const isDefault = sId === 'morning';
-                return `<button type="button" class="pill-toggle ${isDefault ? 'selected' : ''}" data-shift="${sId}" aria-pressed="${isDefault}">${s.label}</button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <button type="submit" class="btn btn-primary" style="margin-top:8px;">Salvar</button>
-        </form>
-      </div>
 
       <h2 class="field-label" style="margin-bottom:10px;">Regras Ativas (${recurrences.length})</h2>
       <div id="rec-list" class="log-list"></div>
     `;
 
-    this._bindForm();
+    this.container.querySelector('#btn-new-rec').addEventListener('click', () => {
+      this._openRecurrenceModal(null, categories);
+    });
 
     const listEl = this.container.querySelector('#rec-list');
+    if (recurrences.length === 0) {
+      listEl.innerHTML = `
+        <div class="panel-card empty-state-card">
+          <p class="empty-state-title">Nenhuma regra recorrente ainda</p>
+          <p class="empty-state-desc">Crie rotinas semanais ou mensais para preencher automaticamente seus turnos.</p>
+          <button type="button" class="btn btn-primary" id="btn-empty-new-rec">+ Criar primeira recorrência</button>
+        </div>
+      `;
+      listEl.querySelector('#btn-empty-new-rec').addEventListener('click', () => {
+        this._openRecurrenceModal(null, categories);
+      });
+      return;
+    }
+
     for (const rec of recurrences) {
       const cat = catMap.get(rec.category_id);
       const whenLabel =
@@ -127,7 +89,7 @@ export class RecurrencesView {
       `;
 
       item.querySelector('.btn-edit-rec').addEventListener('click', () => {
-        this._openEditRecurrenceModal(rec, categories);
+        this._openRecurrenceModal(rec, categories);
       });
 
       item.querySelector('.btn-del-rec').addEventListener('click', () => {
@@ -138,24 +100,36 @@ export class RecurrencesView {
     }
   }
 
-  _openEditRecurrenceModal(rec, categories) {
-    const isWeekly = rec.frequency === 'weekly';
+  _openRecurrenceModal(rec, categories) {
+    const isEdit = Boolean(rec);
+    const draft = isEdit
+      ? rec
+      : {
+          title: '',
+          category_id: categories[0]?.id || '',
+          frequency: 'weekly',
+          days_of_week: [0],
+          day_of_month: 1,
+          shifts: ['morning']
+        };
+
+    const isWeekly = draft.frequency === 'weekly';
     const form = document.createElement('form');
     form.className = 'form-grid';
 
     form.innerHTML = `
       <div class="form-grid form-grid-2">
         <div class="field-group">
-          <label class="field-label" for="edit-rec-title">Nome do Bloco</label>
-          <input class="input-control" id="edit-rec-title" type="text" required value="${this._escape(rec.title)}" />
+          <label class="field-label" for="modal-rec-title">Nome do Bloco</label>
+          <input class="input-control" id="modal-rec-title" type="text" required placeholder="Ex: Culto Dominical" value="${this._escape(draft.title)}" />
         </div>
         <div class="field-group">
-          <label class="field-label" for="edit-rec-cat">Categoria</label>
-          <select class="input-control" id="edit-rec-cat">
+          <label class="field-label" for="modal-rec-cat">Categoria</label>
+          <select class="input-control" id="modal-rec-cat">
             ${categories
               .map(
                 (c) =>
-                  `<option value="${c.id}" ${c.id === rec.category_id ? 'selected' : ''}>${this._escape(c.name)}</option>`
+                  `<option value="${c.id}" ${c.id === draft.category_id ? 'selected' : ''}>${this._escape(c.name)}</option>`
               )
               .join('')}
           </select>
@@ -164,23 +138,23 @@ export class RecurrencesView {
 
       <div class="form-grid form-grid-2">
         <div class="field-group">
-          <label class="field-label" for="edit-rec-freq">Frequência</label>
-          <select class="input-control" id="edit-rec-freq">
+          <label class="field-label" for="modal-rec-freq">Frequência</label>
+          <select class="input-control" id="modal-rec-freq">
             <option value="weekly" ${isWeekly ? 'selected' : ''}>Semanal (Dias da semana)</option>
             <option value="monthly" ${!isWeekly ? 'selected' : ''}>Mensal (Dia fixo do mês)</option>
           </select>
         </div>
-        <div class="field-group" id="edit-rec-dom-group" style="display:${isWeekly ? 'none' : 'flex'};">
-          <label class="field-label" for="edit-rec-dom">Dia do Mês (1 a 31)</label>
-          <input class="input-control" id="edit-rec-dom" type="number" min="1" max="31" value="${rec.day_of_month || 1}" />
+        <div class="field-group" id="modal-rec-dom-group" style="display:${isWeekly ? 'none' : 'flex'};">
+          <label class="field-label" for="modal-rec-dom">Dia do Mês (1 a 31)</label>
+          <input class="input-control" id="modal-rec-dom" type="number" min="1" max="31" value="${draft.day_of_month || 1}" />
         </div>
       </div>
 
-      <div class="field-group" id="edit-rec-dow-group" style="display:${isWeekly ? 'flex' : 'none'};">
+      <div class="field-group" id="modal-rec-dow-group" style="display:${isWeekly ? 'flex' : 'none'};">
         <span class="field-label">Dias da Semana</span>
-        <div class="checkbox-pills" id="edit-rec-dow-pills">
+        <div class="checkbox-pills" id="modal-rec-dow-pills">
           ${DAYS_PT.map((name, idx) => {
-            const selected = (rec.days_of_week || []).includes(idx);
+            const selected = (draft.days_of_week || []).includes(idx);
             return `<button type="button" class="pill-toggle ${selected ? 'selected' : ''}" data-dow="${idx}" aria-pressed="${selected}">${name}</button>`;
           }).join('')}
         </div>
@@ -188,24 +162,24 @@ export class RecurrencesView {
 
       <div class="field-group">
         <span class="field-label">Turnos Aplicados</span>
-        <div class="checkbox-pills" id="edit-rec-shift-pills">
+        <div class="checkbox-pills" id="modal-rec-shift-pills">
           ${SHIFT_ORDER.map((sId) => {
             const s = SHIFTS[sId.toUpperCase()];
-            const selected = (rec.shifts || []).includes(sId);
+            const selected = (draft.shifts || []).includes(sId);
             return `<button type="button" class="pill-toggle ${selected ? 'selected' : ''}" data-shift="${sId}" aria-pressed="${selected}">${s.label}</button>`;
           }).join('')}
         </div>
       </div>
 
       <div class="modal-footer-actions">
-        <button type="button" class="btn btn-secondary" style="flex:1;" id="edit-rec-cancel">Cancelar</button>
+        <button type="button" class="btn btn-secondary" style="flex:1;" id="modal-rec-cancel">Cancelar</button>
         <button type="submit" class="btn btn-primary" style="flex:1;">Salvar</button>
       </div>
     `;
 
-    const freqSelect = form.querySelector('#edit-rec-freq');
-    const dowGroup = form.querySelector('#edit-rec-dow-group');
-    const domGroup = form.querySelector('#edit-rec-dom-group');
+    const freqSelect = form.querySelector('#modal-rec-freq');
+    const dowGroup = form.querySelector('#modal-rec-dow-group');
+    const domGroup = form.querySelector('#modal-rec-dom-group');
 
     freqSelect.addEventListener('change', () => {
       const weekly = freqSelect.value === 'weekly';
@@ -220,18 +194,18 @@ export class RecurrencesView {
       });
     });
 
-    form.querySelector('#edit-rec-cancel').addEventListener('click', () => this.modal.close());
+    form.querySelector('#modal-rec-cancel').addEventListener('click', () => this.modal.close());
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = form.querySelector('#edit-rec-title').value.trim();
-      const category_id = form.querySelector('#edit-rec-cat').value;
+      const title = form.querySelector('#modal-rec-title').value.trim();
+      const category_id = form.querySelector('#modal-rec-cat').value;
       const frequency = freqSelect.value;
-      const days_of_week = Array.from(form.querySelectorAll('#edit-rec-dow-pills .selected')).map(
+      const days_of_week = Array.from(form.querySelectorAll('#modal-rec-dow-pills .selected')).map(
         (el) => Number(el.dataset.dow)
       );
-      const day_of_month = Number(form.querySelector('#edit-rec-dom').value);
-      const shifts = Array.from(form.querySelectorAll('#edit-rec-shift-pills .selected')).map(
+      const day_of_month = Number(form.querySelector('#modal-rec-dom').value);
+      const shifts = Array.from(form.querySelectorAll('#modal-rec-shift-pills .selected')).map(
         (el) => el.dataset.shift
       );
 
@@ -245,8 +219,8 @@ export class RecurrencesView {
         return;
       }
 
-      const updatedRec = createRecurrence({
-        ...rec,
+      const nextRec = createRecurrence({
+        ...(isEdit ? rec : {}),
         title,
         category_id,
         frequency,
@@ -255,27 +229,32 @@ export class RecurrencesView {
         shifts
       });
 
-      await this.repo.saveRecurrence(updatedRec);
+      await this.repo.saveRecurrence(nextRec);
 
-      const todayStr = toDateStr(new Date());
-      const allEvents = await this.repo.getEvents();
-      for (const ev of allEvents) {
-        if (
-          ev.recurrence_id === rec.id &&
-          ev.date >= todayStr &&
-          ev.status === EVENT_STATUS.PENDING &&
-          !ev.manual_status_override
-        ) {
-          await this.repo.deleteEvent(ev.id);
+      if (isEdit) {
+        const todayStr = toDateStr(new Date());
+        const allEvents = await this.repo.getEvents();
+        const idsToDelete = allEvents
+          .filter(
+            (ev) =>
+              ev.recurrence_id === rec.id &&
+              ev.date >= todayStr &&
+              ev.status === EVENT_STATUS.PENDING &&
+              !ev.manual_status_override
+          )
+          .map((ev) => ev.id);
+
+        if (idsToDelete.length > 0) {
+          await this.repo.deleteEventsByIds(idsToDelete);
         }
       }
 
       this.modal.close();
-      this.showToast('Recorrência atualizada.');
+      this.showToast(isEdit ? 'Recorrência atualizada.' : 'Regra recorrente criada.');
       await this.onStateChange();
     });
 
-    this.modal.open('Editar Recorrência', form);
+    this.modal.open(isEdit ? 'Editar Recorrência' : 'Nova Recorrência', form);
   }
 
   _confirmDeleteRecurrence(rec) {
@@ -313,64 +292,11 @@ export class RecurrencesView {
     this.modal.open('Confirmar remoção de recorrência', wrap);
   }
 
-  _bindForm() {
-    const form = this.container.querySelector('#rec-form');
-    const freqSelect = form.querySelector('#rec-freq');
-    const dowGroup = form.querySelector('#rec-dow-group');
-    const domGroup = form.querySelector('#rec-dom-group');
-
-    freqSelect.addEventListener('change', () => {
-      const isWeekly = freqSelect.value === 'weekly';
-      dowGroup.style.display = isWeekly ? 'flex' : 'none';
-      domGroup.style.display = isWeekly ? 'none' : 'flex';
-    });
-
-    form.querySelectorAll('.pill-toggle').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        pill.classList.toggle('selected');
-        pill.setAttribute('aria-pressed', String(pill.classList.contains('selected')));
-      });
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const title = form.querySelector('#rec-title').value;
-      const category_id = form.querySelector('#rec-cat').value;
-      const frequency = freqSelect.value;
-      const days_of_week = Array.from(form.querySelectorAll('#rec-dow-pills .selected')).map((el) =>
-        Number(el.dataset.dow)
-      );
-      const day_of_month = Number(form.querySelector('#rec-dom').value);
-      const shifts = Array.from(form.querySelectorAll('#rec-shift-pills .selected')).map(
-        (el) => el.dataset.shift
-      );
-
-      if (shifts.length === 0) {
-        this.showToast('Selecione ao menos um turno.');
-        return;
-      }
-
-      if (frequency === 'weekly' && days_of_week.length === 0) {
-        this.showToast('Selecione ao menos um dia da semana.');
-        return;
-      }
-
-      const rec = createRecurrence({
-        title,
-        category_id,
-        frequency,
-        days_of_week,
-        day_of_month,
-        shifts
-      });
-
-      await this.repo.saveRecurrence(rec);
-      this.showToast('Regra recorrente criada.');
-      await this.onStateChange();
-    });
-  }
-
   _escape(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 }

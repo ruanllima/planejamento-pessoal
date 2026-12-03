@@ -265,6 +265,15 @@ export class LocalStorageAdapter extends StorageRepository {
     });
   }
 
+  async deleteEventsByIds(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    const idSet = new Set(ids);
+    return this.commitAtomic(async () => {
+      const list = (await this.getEvents()).filter((e) => !idSet.has(e.id));
+      this._write(STORAGE_KEYS.EVENTS, list);
+    });
+  }
+
   async deleteEventsByRecurrenceId(recurrenceId) {
     return this.commitAtomic(async () => {
       const list = (await this.getEvents()).filter((e) => e.recurrence_id !== recurrenceId);

@@ -78,11 +78,72 @@ export class AgendaView {
     await this.recurrenceService.ensureEventsForRange(visibleDates);
     const events = await this.repo.getEvents();
 
+    this._ensureShell();
+
+    const titleEl = this.container.querySelector('.agenda-month-year');
+    if (titleEl) {
+      titleEl.textContent = this._getFixedMonthYearTitle();
+    }
+    const coadjuvantsHost = this.container.querySelector('#agenda-coadjuvants-host');
+    if (coadjuvantsHost) {
+      coadjuvantsHost.innerHTML = this._renderHeaderCoadjuvants(todayStr, dayHighlights);
+    }
+
+    this.container.querySelectorAll('#view-mode-slider .seg-btn[data-mode]').forEach((btn) => {
+      const isActive = btn.dataset.mode === this.viewMode;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+
+    this._positionViewModePill();
+
+    const contentEl = this.container.querySelector('#agenda-content');
+    if (contentEl) {
+      contentEl.innerHTML = '';
+      if (this._pendingSwipeEnterDir !== 0) {
+        const enterOffset = this._pendingSwipeEnterDir * 20;
+        this._pendingSwipeEnterDir = 0;
+        contentEl.style.transition = 'none';
+        contentEl.style.opacity = '0.72';
+        contentEl.style.transform = `translate3d(${enterOffset}px, 0, 0)`;
+        requestAnimationFrame(() => {
+          contentEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
+          contentEl.style.transform = 'translate3d(0, 0, 0)';
+          contentEl.style.opacity = '1';
+        });
+      } else {
+        contentEl.style.transition = '';
+        contentEl.style.transform = '';
+        contentEl.style.opacity = '';
+      }
+    }
+
+    if (this.viewMode === 'day') {
+      this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
+    } else if (this.viewMode === 'week') {
+      this._renderWeekView(contentEl, visibleDates, events, catMap, settings, todayStr, dayHighlights);
+      if (this._scrollToTodayPending) {
+        this._scrollToTodayPending = false;
+        const todayCard = contentEl.querySelector('.day-row-card.is-today');
+        if (todayCard) {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => this._scrollCardToVisualCenter(todayCard));
+          });
+        }
+      }
+    } else {
+      this._renderMonthView(contentEl, events, categories, catMap, settings, todayStr, dayHighlights);
+    }
+  }
+
+  _ensureShell() {
+    if (this._shellMounted && this.container.querySelector('#agenda-content')) return;
+    this._shellMounted = true;
     this.container.innerHTML = `
       <header class="agenda-header-band">
         <div class="agenda-title-line">
-          <h1 class="agenda-month-year">${this._getFixedMonthYearTitle()}</h1>
-          ${this._renderHeaderCoadjuvants(todayStr, dayHighlights)}
+          <h1 class="agenda-month-year"></h1>
+          <span id="agenda-coadjuvants-host" style="display:contents;"></span>
         </div>
 
         <div class="agenda-controls-row">
@@ -102,48 +163,16 @@ export class AgendaView {
 
           <div class="segmented-control view-mode-slider" id="view-mode-slider" role="group" aria-label="Modo de visualização">
             <span class="seg-sliding-pill" aria-hidden="true"></span>
-            <button type="button" class="seg-btn ${this.viewMode === 'day' ? 'active' : ''}" data-mode="day">Dia</button>
-            <button type="button" class="seg-btn ${this.viewMode === 'week' ? 'active' : ''}" data-mode="week">Semana</button>
-            <button type="button" class="seg-btn ${this.viewMode === 'month' ? 'active' : ''}" data-mode="month">Mês</button>
+            <button type="button" class="seg-btn" data-mode="day">Dia</button>
+            <button type="button" class="seg-btn" data-mode="week">Semana</button>
+            <button type="button" class="seg-btn" data-mode="month">Mês</button>
           </div>
         </div>
       </header>
 
       <div id="agenda-content"></div>
     `;
-
-    this._positionViewModePill();
     this._bindHeaderEvents();
-
-    const contentEl = this.container.querySelector('#agenda-content');
-    if (this._pendingSwipeEnterDir !== 0 && contentEl) {
-      const enterOffset = this._pendingSwipeEnterDir * 20;
-      this._pendingSwipeEnterDir = 0;
-      contentEl.style.opacity = '0.72';
-      contentEl.style.transform = `translate3d(${enterOffset}px, 0, 0)`;
-      requestAnimationFrame(() => {
-        contentEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
-        contentEl.style.transform = 'translate3d(0, 0, 0)';
-        contentEl.style.opacity = '1';
-      });
-    }
-
-    if (this.viewMode === 'day') {
-      this._renderDayView(contentEl, this.anchorDate, events, catMap, settings);
-    } else if (this.viewMode === 'week') {
-      this._renderWeekView(contentEl, visibleDates, events, catMap, settings, todayStr, dayHighlights);
-      if (this._scrollToTodayPending) {
-        this._scrollToTodayPending = false;
-        const todayCard = contentEl.querySelector('.day-row-card.is-today');
-        if (todayCard) {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => this._scrollCardToVisualCenter(todayCard));
-          });
-        }
-      }
-    } else {
-      this._renderMonthView(contentEl, events, categories, catMap, settings, todayStr, dayHighlights);
-    }
   }
 
   _getFixedMonthYearTitle() {
@@ -216,13 +245,7 @@ export class AgendaView {
   }
 
   _flashCapsuleButton(btnId) {
-    this._pendingPressedCapsuleBtnId = btnId;
-  }
-
-  _applyPendingCapsuleFlash() {
-    if (!this._pendingPressedCapsuleBtnId) return;
-    const btn = this.container.querySelector(`#${this._pendingPressedCapsuleBtnId}`);
-    this._pendingPressedCapsuleBtnId = null;
+    const btn = this.container.querySelector(`#${btnId}`);
     if (!btn) return;
     btn.classList.add('is-pressed');
     setTimeout(() => btn.classList.remove('is-pressed'), 180);
@@ -271,7 +294,6 @@ export class AgendaView {
   }
 
   _bindHeaderEvents() {
-    this._applyPendingCapsuleFlash();
 
     this.container.querySelectorAll('.seg-btn[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {

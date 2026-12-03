@@ -266,49 +266,9 @@
     width 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* < Hoje > — design original (botões separados) + bolinha cinza ao tocar nas setas */
-.agenda-controls-row .date-nav .btn-icon,
-.agenda-controls-row .date-nav .btn {
-  height: var(--ctl-h);
-}
-
-.agenda-controls-row .date-nav .btn {
-  padding-block: 0;
-}
-
-.agenda-controls-row .date-nav .btn-icon {
-  position: relative;
-  isolation: isolate;
-  width: var(--ctl-h);
-  flex: 0 0 var(--ctl-h);
-  transition: background-color var(--transition-fast), color var(--transition-fast);
-}
-
 .date-nav-chevron {
   display: block;
   pointer-events: none;
-}
-
-.agenda-controls-row .date-nav .btn-icon::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--lg-surface-elevated) 78%, white 22%);
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.72);
-  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  pointer-events: none;
-}
-
-.agenda-controls-row .date-nav .btn-icon:active::before,
-.agenda-controls-row .date-nav .btn-icon.is-pressed::before {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
 }
 
 /* Telas estreitas: só encolhe o respiro interno do seletor para as duas peças caberem na linha */
@@ -320,13 +280,6 @@
   .view-mode-slider .seg-btn {
     min-width: 50px;
     padding-inline: 10px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .agenda-controls-row .date-nav .btn-icon::before,
-  .date-nav-capsule .seg-btn::before {
-    transition-duration: 0.01ms;
   }
 }
 
@@ -1869,25 +1822,26 @@ body.modal-open {
   }
 }
 
-/* Destaque especular reativo ao toque/cursor nas superfícies Liquid Glass */
-.lg-specular-surface {
-  position: relative;
-  overflow: hidden;
+.empty-state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
 }
 
-.lg-specular-surface::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(
-    140px circle at var(--lg-pointer-x, 50%) var(--lg-pointer-y, 0%),
-    rgba(255, 255, 255, 0.16),
-    transparent 70%
-  );
-  opacity: var(--lg-pointer-active, 0);
-  transition: opacity 220ms ease;
+.empty-state-title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.empty-state-desc {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  max-width: 320px;
+  margin-bottom: 6px;
 }
 
 /* =========================================================

@@ -7,6 +7,7 @@ export class StorageRepository {
   async saveEvent(event) { throw new Error('Not implemented'); }
   async saveEventsBulk(events) { throw new Error('Not implemented'); }
   async deleteEvent(id) { throw new Error('Not implemented'); }
+  async deleteEventsByIds(ids) { throw new Error('Not implemented'); }
 
   async getRecurrences() { throw new Error('Not implemented'); }
   async saveRecurrence(recurrence) { throw new Error('Not implemented'); }
