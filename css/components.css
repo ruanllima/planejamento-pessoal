@@ -668,9 +668,10 @@
 }
 
 .month-cell {
+  --cell-bg: var(--bg-surface);
   position: relative;
   min-height: 86px;
-  background-color: var(--bg-surface);
+  background-color: var(--cell-bg);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 4px 3px;
@@ -692,79 +693,63 @@
 }
 
 .month-cell[data-highlight-tone="pink"] {
-  background-color: var(--hl-pink-bg);
+  --cell-bg: var(--hl-pink-bg);
   border-color: var(--hl-pink-border);
 }
 
 .month-cell[data-highlight-tone="green"] {
-  background-color: var(--hl-green-bg);
+  --cell-bg: var(--hl-green-bg);
   border-color: var(--hl-green-border);
 }
 
 .month-cell[data-highlight-tone="yellow"] {
-  background-color: var(--hl-yellow-bg);
+  --cell-bg: var(--hl-yellow-bg);
   border-color: var(--hl-yellow-border);
 }
 
 .month-cell[data-highlight-tone="cyan"] {
-  background-color: var(--hl-cyan-bg);
+  --cell-bg: var(--hl-cyan-bg);
   border-color: var(--hl-cyan-border);
 }
 
 .month-cell[data-highlight-tone="purple"] {
-  background-color: var(--hl-purple-bg);
+  --cell-bg: var(--hl-purple-bg);
   border-color: var(--hl-purple-border);
 }
 
 .month-cell-pin {
   position: absolute;
-  top: -6px;
-  right: -5px;
+  top: -5px;
+  right: -4px;
   z-index: 2;
-  width: 20px;
-  height: 20px;
+  width: 17px;
+  height: 17px;
   border-radius: var(--radius-full);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--bg-surface) 80%, white 20%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
-  font-size: 0.76rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: color-mix(in srgb, var(--cell-bg) 82%, #000000 18%);
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  font-size: 0.72rem;
   line-height: 1;
   transform: rotate(10deg);
   pointer-events: none;
 }
 
-.month-cell[data-highlight-tone="pink"] .month-cell-pin {
-  background: color-mix(in srgb, var(--hl-pink-bg) 82%, white 18%);
-  border-color: var(--hl-pink-border);
-}
-
-.month-cell[data-highlight-tone="green"] .month-cell-pin {
-  background: color-mix(in srgb, var(--hl-green-bg) 82%, white 18%);
-  border-color: var(--hl-green-border);
-}
-
-.month-cell[data-highlight-tone="yellow"] .month-cell-pin {
-  background: color-mix(in srgb, var(--hl-yellow-bg) 82%, white 18%);
-  border-color: var(--hl-yellow-border);
-}
-
-.month-cell[data-highlight-tone="cyan"] .month-cell-pin {
-  background: color-mix(in srgb, var(--hl-cyan-bg) 82%, white 18%);
-  border-color: var(--hl-cyan-border);
-}
-
-.month-cell[data-highlight-tone="purple"] .month-cell-pin {
-  background: color-mix(in srgb, var(--hl-purple-bg) 82%, white 18%);
-  border-color: var(--hl-purple-border);
+.month-cell-pin .emoji-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+  text-align: center;
 }
 
 [data-theme="light"] .month-cell-pin {
-  background: #FFFFFF;
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+  background: color-mix(in srgb, var(--cell-bg) 92%, #0F172A 8%);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
 }
 
 .month-cell:hover {
