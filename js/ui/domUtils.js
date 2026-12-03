@@ -7,23 +7,6 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-export function getContrastInkColor(hexColor) {
-  const raw = String(hexColor ?? '').trim().replace('#', '');
-  const full = raw.length === 3
-    ? raw.split('').map((c) => c + c).join('')
-    : raw;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#FFFFFF';
-  const toLin = (byte) => {
-    const v = byte / 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-  };
-  const r = toLin(parseInt(full.slice(0, 2), 16));
-  const g = toLin(parseInt(full.slice(2, 4), 16));
-  const b = toLin(parseInt(full.slice(4, 6), 16));
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.179 ? '#0B1220' : '#FFFFFF';
-}
-
 const emojiScaleCache = new Map();
 
 /**

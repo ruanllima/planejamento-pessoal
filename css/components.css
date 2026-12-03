@@ -671,7 +671,7 @@
   --cell-bg: var(--bg-surface);
   position: relative;
   min-height: 86px;
-  background-color: var(--bg-surface);
+  background-color: var(--cell-bg);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 4px 3px;
@@ -692,37 +692,28 @@
   transform: scale(0.96);
 }
 
-.month-cell[data-highlight-tone] {
-  background-image: linear-gradient(
-    to bottom,
-    var(--hl-band-bg) 0,
-    var(--hl-band-bg) calc(100% - 55px),
-    transparent calc(100% - 55px)
-  );
-}
-
 .month-cell[data-highlight-tone="pink"] {
-  --hl-band-bg: var(--hl-pink-bg);
+  --cell-bg: var(--hl-pink-bg);
   border-color: var(--hl-pink-border);
 }
 
 .month-cell[data-highlight-tone="green"] {
-  --hl-band-bg: var(--hl-green-bg);
+  --cell-bg: var(--hl-green-bg);
   border-color: var(--hl-green-border);
 }
 
 .month-cell[data-highlight-tone="yellow"] {
-  --hl-band-bg: var(--hl-yellow-bg);
+  --cell-bg: var(--hl-yellow-bg);
   border-color: var(--hl-yellow-border);
 }
 
 .month-cell[data-highlight-tone="cyan"] {
-  --hl-band-bg: var(--hl-cyan-bg);
+  --cell-bg: var(--hl-cyan-bg);
   border-color: var(--hl-cyan-border);
 }
 
 .month-cell[data-highlight-tone="purple"] {
-  --hl-band-bg: var(--hl-purple-bg);
+  --cell-bg: var(--hl-purple-bg);
   border-color: var(--hl-purple-border);
 }
 
@@ -765,11 +756,7 @@
 }
 
 .month-cell.other-month {
-  opacity: 0.55;
-}
-
-.month-cell.other-month .month-shift-slot {
-  opacity: 0.75;
+  opacity: 0.4;
 }
 
 .month-cell.is-today {
@@ -814,20 +801,16 @@
   width: 100%;
   height: 15px;
   line-height: 15px;
-  padding: 0 3px;
+  padding: 0 1px;
   border-radius: 3px;
-  font-size: 10.5px;
-  font-weight: 500;
+  font-size: 0.6875rem;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  color: color-mix(in srgb, #FFFFFF 85%, var(--cat-color, #E2E8F0) 15%);
-  background-color: color-mix(in srgb, var(--cat-color, #64748B) 78%, #141820 22%);
+  color: var(--cat-color, var(--text-secondary));
+  background-color: color-mix(in srgb, var(--cat-color, #64748B) 18%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: clip;
-}
-
-[data-theme="light"] .month-shift-slot {
-  background-color: color-mix(in srgb, var(--cat-color, #64748B) 81%, #0F172A 19%);
 }
 
 .month-shift-slot.is-empty {
@@ -836,9 +819,7 @@
 }
 
 .month-shift-slot.failed {
-  opacity: 0.72;
-  color: var(--text-muted);
-  background-color: var(--status-failed-bg);
+  outline: 1px solid var(--status-failed);
   text-decoration: line-through;
 }
 

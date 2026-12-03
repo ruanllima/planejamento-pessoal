@@ -3,10 +3,10 @@ import { sanitizeHexColor } from '../domain/DateUtils.js';
 import { escapeHtml, renderNormalizedEmoji } from './domUtils.js';
 
 export const CATEGORY_COLOR_PALETTE = Object.freeze([
-  '#2D7D58', '#358864', '#297D74', '#3772C4',
-  '#4565C6', '#6556D4', '#7E54D4', '#A84E91',
-  '#B8527B', '#B94B4B', '#BD5E44', '#B26E2A',
-  '#4B8267', '#4D76B0', '#7764B5', '#A35E82'
+  '#16A34A', '#22C55E', '#34D399', '#3B82F6',
+  '#2563EB', '#7C3AED', '#EC4899', '#DC2626',
+  '#86EFAC', '#A7F3D0', '#BFDBFE', '#93C5FD',
+  '#C4B5FD', '#F0ABFC', '#F9A8D4', '#FCA5A5'
 ]);
 
 const EMOJI_PICKER_CATEGORIES = Object.freeze([
