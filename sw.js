@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ritm-v2.3.0-todo';
+const CACHE_NAME = 'ritm-v2.4.0-todo';
 const STATIC_ASSETS = [
   './',
   './index.html',

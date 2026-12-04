@@ -308,7 +308,7 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
 
   it('TODO-03: exportAll/importAll preservam listas e tarefas To-Do e aceitam backups legados', async () => {
     const customList = await repo.saveTodoList({ name: 'Estudos' });
-    await repo.saveSettings({ active_todo_list_id: customList.id });
+    await repo.saveSettings({ active_todo_list_id: customList.id, todo_completed_expanded: false });
     const todo = await repo.saveTodoItem(createTodoItem({ list_id: customList.id, title: 'Ler artigo' }));
 
     const exported = await repo.exportAll();
@@ -316,9 +316,11 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     assert.equal(exported.todo_lists.length, 2);
     assert.equal(exported.todo_items.length, 1);
     assert.equal(exported.settings.active_todo_list_id, customList.id);
+    assert.equal(exported.settings.todo_completed_expanded, false);
 
     await repo.clearAll();
     assert.equal((await repo.getSettings()).active_todo_list_id, DEFAULT_TODO_LIST_ID);
+    assert.equal((await repo.getSettings()).todo_completed_expanded, true);
     await repo.importAll(exported);
     const lists = await repo.getTodoLists();
     const items = await repo.getTodoItems(customList.id);
@@ -327,6 +329,7 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     assert.equal(items.length, 1);
     assert.equal(items[0].id, todo.id);
     assert.equal(settingsAfter.active_todo_list_id, customList.id);
+    assert.equal(settingsAfter.todo_completed_expanded, false);
 
     const legacyBackup = {
       version: 5,

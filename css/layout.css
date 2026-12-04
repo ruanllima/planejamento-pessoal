@@ -69,6 +69,10 @@
     pointer-events: none;
     transform: translate3d(-50%, 24px, 0);
   }
+
+  body.is-todo-active.todo-keyboard-open .app-main.is-todo-view {
+    height: var(--todo-vv-height, 100dvh);
+  }
 }
 
 .nav-brand {

@@ -10,6 +10,7 @@ const ICONS = {
   trashSmall: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
   close: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   edit: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`,
+  plus: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
   chevron: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`
 };
 
@@ -28,6 +29,9 @@ export class TodoView {
     this._submitting = false;
     this._renderSeq = 0;
     this._editingItemId = null;
+    this._editingHeader = false;
+    this._cancelHeaderEditFn = null;
+    this._creatingList = false;
     this._deletingIds = new Set();
     this._togglingIds = new Set();
     this._virtualKeyboardOpen = false;
@@ -44,7 +48,10 @@ export class TodoView {
   }
 
   async render({ force = false, resetScroll = false } = {}) {
-    if (this._editingItemId && !force) return;
+    if ((this._editingItemId || this._editingHeader) && !force) return;
+    if (force && this._editingHeader && this._cancelHeaderEditFn) {
+      this._cancelHeaderEditFn();
+    }
     this._ensureShell();
 
     const seq = ++this._renderSeq;
@@ -58,10 +65,11 @@ export class TodoView {
 
     const [lists, allItems, settings] = await Promise.all(queries);
     if (seq !== this._renderSeq) return;
-    if (this._editingItemId && !force) return;
+    if ((this._editingItemId || this._editingHeader) && !force) return;
 
     if (!this._activeListLoaded) {
       this.activeListId = settings?.active_todo_list_id || DEFAULT_TODO_LIST_ID;
+      this.completedExpanded = settings?.todo_completed_expanded !== false;
       this._activeListLoaded = true;
     }
 
@@ -104,6 +112,16 @@ export class TodoView {
         <header class="todo-header">
           <div class="todo-header-title-wrap">
             <div class="todo-header-title-left">
+              <button
+                type="button"
+                class="todo-drawer-trigger"
+                id="todo-drawer-trigger"
+                aria-label="Abrir listas de tarefas"
+                aria-expanded="false"
+                aria-controls="todo-drawer"
+              >
+                ${ICONS.lists}
+              </button>
               <h1 class="view-title todo-list-title" id="todo-current-list-title"></h1>
               <button
                 type="button"
@@ -136,22 +154,11 @@ export class TodoView {
 
           <div class="todo-empty-state hidden" id="todo-empty-state">
             <p class="empty-state-title">Nenhuma tarefa nesta lista</p>
-            <p class="empty-state-desc">Digite na barra acima ou abaixo para adicionar sua primeira tarefa.</p>
+            <p class="empty-state-desc">Digite abaixo para adicionar sua primeira tarefa rapidamente.</p>
           </div>
         </div>
 
         <div class="todo-composer-bar" id="todo-composer-bar">
-          <button
-            type="button"
-            class="todo-drawer-trigger"
-            id="todo-drawer-trigger"
-            aria-label="Abrir listas de tarefas"
-            aria-expanded="false"
-            aria-controls="todo-drawer"
-          >
-            ${ICONS.lists}
-          </button>
-
           <form class="todo-composer-form" id="todo-composer-form">
             <input
               type="text"
@@ -184,9 +191,26 @@ export class TodoView {
             </button>
           </div>
           <div class="todo-drawer-list" id="todo-drawer-list"></div>
-          <div class="todo-drawer-footer">
-            <button type="button" class="btn btn-primary w-full" id="todo-new-list-btn">+ Nova Lista</button>
-          </div>
+          <form class="todo-drawer-new-form" id="todo-drawer-new-form">
+            <span class="todo-drawer-new-icon" aria-hidden="true">${ICONS.plus}</span>
+            <input
+              type="text"
+              class="todo-drawer-new-input"
+              id="todo-drawer-new-input"
+              maxlength="80"
+              autocomplete="off"
+              enterkeyhint="done"
+              placeholder="Nova lista..."
+              aria-label="Criar nova lista"
+            />
+            <button
+              type="submit"
+              class="todo-drawer-new-save"
+              id="todo-drawer-new-save"
+              aria-label="Salvar nova lista"
+              disabled
+            >${ICONS.check}</button>
+          </form>
         </aside>
       </div>
     `;
@@ -203,7 +227,9 @@ export class TodoView {
     const triggerBtn = this.container.querySelector('#todo-drawer-trigger');
     const backdrop = this.container.querySelector('#todo-drawer-backdrop');
     const closeDrawerBtn = this.container.querySelector('#todo-drawer-close');
-    const newListBtn = this.container.querySelector('#todo-new-list-btn');
+    const drawerNewForm = this.container.querySelector('#todo-drawer-new-form');
+    const drawerNewInput = this.container.querySelector('#todo-drawer-new-input');
+    const drawerNewSave = this.container.querySelector('#todo-drawer-new-save');
     const completedToggle = this.container.querySelector('#todo-completed-toggle');
 
     input.addEventListener('input', () => this._syncSubmitButtonState());
@@ -239,6 +265,12 @@ export class TodoView {
           activeEl &&
           activeEl.classList?.contains('todo-inline-input') &&
           !e.target.closest('.todo-item-card.is-editing')
+        ) {
+          activeEl.blur();
+        } else if (
+          activeEl &&
+          activeEl.classList?.contains('todo-header-title-input') &&
+          !e.target.closest('.todo-header-title-left')
         ) {
           activeEl.blur();
         }
@@ -281,8 +313,9 @@ export class TodoView {
 
     if (renameActiveBtn) {
       renameActiveBtn.addEventListener('click', () => {
+        if (this._editingHeader) return;
         const activeList = this._listsCache.find((l) => l.id === this.activeListId) || this._listsCache[0];
-        if (activeList) this._openListModal(activeList);
+        if (activeList) this._startHeaderTitleEdit(activeList);
       });
     }
 
@@ -294,13 +327,57 @@ export class TodoView {
     backdrop.addEventListener('click', () => this.closeDrawer());
     closeDrawerBtn.addEventListener('click', () => this.closeDrawer());
 
-    newListBtn.addEventListener('click', () => {
-      this._openListModal(null);
-    });
+    if (drawerNewInput && drawerNewSave && drawerNewForm) {
+      drawerNewInput.addEventListener('input', () => {
+        drawerNewSave.disabled = drawerNewInput.value.trim().length === 0;
+      });
+      drawerNewSave.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
+      drawerNewInput.addEventListener('focus', () => {
+        this._updateKeyboardViewport();
+        this._scheduleViewportSync([80, 260]);
+      });
+      drawerNewInput.addEventListener('blur', () => {
+        this._virtualKeyboardOpen = false;
+        this._updateKeyboardViewport();
+        this._scheduleViewportSync([60, 220, 380]);
+      });
+      drawerNewForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (this._creatingList) return;
+        const name = drawerNewInput.value.trim();
+        if (!name) return;
 
-    completedToggle.addEventListener('click', () => {
+        this._creatingList = true;
+        try {
+          const created = await this.repo.saveTodoList({ name });
+          await this._setActiveList(created.id);
+          drawerNewInput.value = '';
+          drawerNewSave.disabled = true;
+          this._virtualKeyboardOpen = false;
+          drawerNewInput.blur();
+          this.closeDrawer();
+          this._updateKeyboardViewport();
+          this._scheduleViewportSync([80, 280]);
+          this.showToast(`Lista "${created.name}" criada.`);
+          await this.render({ resetScroll: true });
+        } catch (err) {
+          this.showToast(err?.message || 'Não foi possível criar a lista.');
+        } finally {
+          this._creatingList = false;
+        }
+      });
+    }
+
+    completedToggle.addEventListener('click', async () => {
       this.completedExpanded = !this.completedExpanded;
       this._syncCompletedAccordion();
+      try {
+        await this.repo.saveSettings({ todo_completed_expanded: this.completedExpanded });
+      } catch (err) {
+        this.showToast(err?.message || 'Não foi possível salvar a preferência.');
+      }
     });
 
     if (!this._escHandler) {
@@ -338,6 +415,7 @@ export class TodoView {
   _updateKeyboardViewport() {
     const shell = this.container.querySelector('.todo-view-shell');
     const input = this.container.querySelector('#todo-new-input');
+    const drawerNewInput = this.container.querySelector('#todo-drawer-new-input');
     if (!shell) return;
 
     const isTodoVisible =
@@ -346,8 +424,9 @@ export class TodoView {
 
     if (!isTodoVisible) {
       shell.style.setProperty('--todo-keyboard-offset', '0px');
-      shell.style.removeProperty('--todo-composer-top');
       shell.classList.remove('is-composer-focused');
+      document.documentElement.style.removeProperty('--todo-vv-height');
+      document.documentElement.style.removeProperty('--todo-vv-offset-top');
       document.body.classList.remove('todo-keyboard-open', 'todo-composer-focused', 'todo-inline-editing');
       this._virtualKeyboardOpen = false;
       return;
@@ -364,23 +443,31 @@ export class TodoView {
     } else if (this._virtualKeyboardOpen && keyboardOffset < 40) {
       this._virtualKeyboardOpen = false;
       const cur = document.activeElement;
-      if (cur === input || cur?.classList?.contains('todo-inline-input')) {
+      if (
+        cur === input ||
+        cur === drawerNewInput ||
+        cur?.classList?.contains('todo-inline-input') ||
+        cur?.classList?.contains('todo-header-title-input')
+      ) {
         cur.blur();
       }
     }
 
     const activeEl = document.activeElement;
     const isComposerFocused = activeEl === input;
-    const isInlineEditing = Boolean(activeEl && activeEl.classList?.contains('todo-inline-input'));
-    const isInputFocused = isComposerFocused || isInlineEditing;
+    const isCardInlineEditing = Boolean(activeEl && activeEl.classList?.contains('todo-inline-input'));
+    const isHeaderEditing = Boolean(activeEl && activeEl.classList?.contains('todo-header-title-input'));
+    const isDrawerNewFocused = activeEl === drawerNewInput;
+    const isInlineEditing = isCardInlineEditing || isHeaderEditing;
+    const isInputFocused = isComposerFocused || isInlineEditing || isDrawerNewFocused;
     const isKeyboardOpen = isInputFocused || (this._virtualKeyboardOpen && keyboardOffset > 120);
 
-    if (isComposerFocused) {
-      const header = shell.querySelector('.todo-header');
-      const headerBottom = header ? Math.round(header.getBoundingClientRect().bottom) : 56;
-      shell.style.setProperty('--todo-composer-top', `${Math.max(52, headerBottom + 10)}px`);
+    if (vv && isKeyboardOpen) {
+      document.documentElement.style.setProperty('--todo-vv-height', `${Math.round(vv.height)}px`);
+      document.documentElement.style.setProperty('--todo-vv-offset-top', `${Math.round(vv.offsetTop)}px`);
     } else {
-      shell.style.removeProperty('--todo-composer-top');
+      document.documentElement.style.removeProperty('--todo-vv-height');
+      document.documentElement.style.removeProperty('--todo-vv-offset-top');
     }
 
     shell.style.setProperty('--todo-keyboard-offset', `${isKeyboardOpen ? Math.round(keyboardOffset) : 0}px`);
@@ -393,22 +480,29 @@ export class TodoView {
   deactivate() {
     this._clearBlurSyncTimers();
     this.closeDrawer();
+    if (this._editingHeader && this._cancelHeaderEditFn) {
+      this._cancelHeaderEditFn();
+    }
 
     const newInput = this.container.querySelector('#todo-new-input');
     const inlineInput = this.container.querySelector('.todo-inline-input');
+    const drawerInput = this.container.querySelector('#todo-drawer-new-input');
     if (document.activeElement === newInput) newInput?.blur();
     if (document.activeElement === inlineInput) inlineInput?.blur();
+    if (document.activeElement === drawerInput) drawerInput?.blur();
 
     this._virtualKeyboardOpen = false;
     this._editingItemId = null;
+    this._editingHeader = false;
+    this._cancelHeaderEditFn = null;
 
     const shell = this.container.querySelector('.todo-view-shell');
     if (shell) {
       shell.style.setProperty('--todo-keyboard-offset', '0px');
-      shell.style.removeProperty('--todo-composer-top');
       shell.classList.remove('is-composer-focused');
     }
-
+    document.documentElement.style.removeProperty('--todo-vv-height');
+    document.documentElement.style.removeProperty('--todo-vv-offset-top');
     document.body.classList.remove('todo-keyboard-open', 'todo-composer-focused', 'todo-inline-editing');
   }
 
@@ -436,6 +530,7 @@ export class TodoView {
   openDrawer() {
     this.container.querySelector('#todo-new-input')?.blur();
     this.container.querySelector('.todo-inline-input')?.blur();
+    this.container.querySelector('.todo-header-title-input')?.blur();
     this._virtualKeyboardOpen = false;
     this._updateKeyboardViewport();
 
@@ -447,6 +542,12 @@ export class TodoView {
 
   closeDrawer() {
     if (!this.drawerOpen) return;
+    const drawerNewInput = this.container.querySelector('#todo-drawer-new-input');
+    if (drawerNewInput && document.activeElement === drawerNewInput) {
+      drawerNewInput.blur();
+      this._virtualKeyboardOpen = false;
+      this._updateKeyboardViewport();
+    }
     this.drawerOpen = false;
     this._syncDrawerState();
   }
@@ -569,6 +670,7 @@ export class TodoView {
       if (card.classList.contains('is-editing') || e.target !== card) return;
       if (e.key === 'Delete') {
         e.preventDefault();
+        if (this._deletingIds.has(item.id)) return;
         await this._animateAndDelete(shell, card, item, 1);
       } else if (e.key === 'Enter' || e.key === 'F2') {
         e.preventDefault();
@@ -583,7 +685,7 @@ export class TodoView {
   _bindSwipeToDelete(shell, card, item) {
     const LONG_PRESS_MS = 380;
     const PRESS_VISUAL_DELAY_MS = 100;
-    const MOVE_CANCEL_PX = 12;
+    const MOVE_CANCEL_PX = 10;
     const bg = shell.querySelector('.todo-swipe-bg');
 
     let startX = 0;
@@ -701,7 +803,7 @@ export class TodoView {
         const dist = Math.hypot(dx, dy);
         if (dist < MOVE_CANCEL_PX) return;
         clearLongPress();
-        if (Math.abs(dx) >= 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        if (Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
           lockedAxis = 'x';
           card.setPointerCapture?.(e.pointerId);
           shell.classList.add('is-swiping');
@@ -1040,59 +1142,122 @@ export class TodoView {
     }
   }
 
-  _openListModal(existingList = null) {
-    const isEdit = Boolean(existingList);
-    const form = document.createElement('form');
-    form.className = 'form-grid';
-    form.innerHTML = `
-      <div class="field-group">
-        <label class="field-label" for="todo-list-name-input">Nome da Lista</label>
-        <input class="input-control" id="todo-list-name-input" type="text" required maxlength="80" placeholder="Ex: Mercado, Estudos, Casa" />
-      </div>
-      <div class="modal-footer-actions">
-        <button type="button" class="btn btn-secondary flex-1" id="todo-list-cancel">Cancelar</button>
-        <button type="submit" class="btn btn-primary flex-1">${isEdit ? 'Salvar' : 'Criar lista'}</button>
-      </div>
-    `;
+  _startHeaderTitleEdit(activeList) {
+    const titleWrap = this.container.querySelector('.todo-header-title-left');
+    const titleEl = this.container.querySelector('#todo-current-list-title');
+    const renameBtn = this.container.querySelector('#todo-rename-active-list');
+    if (!titleWrap || !titleEl || this._editingHeader) return;
 
-    const nameInput = form.querySelector('#todo-list-name-input');
-    if (isEdit) {
-      nameInput.value = existingList.name || '';
-    }
+    this._editingHeader = true;
+    titleWrap.classList.add('is-editing-title');
+    if (renameBtn) renameBtn.disabled = true;
 
-    form.querySelector('#todo-list-cancel').addEventListener('click', () => this.modal.close());
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = nameInput.value.trim();
-      if (!name) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'todo-header-title-input';
+    input.maxLength = 80;
+    input.autocomplete = 'off';
+    input.enterKeyHint = 'done';
+    input.setAttribute('aria-label', 'Renomear lista atual');
+    input.value = activeList.name || '';
 
-      if (isEdit && name === existingList.name) {
-        this.modal.close();
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'todo-inline-save-btn';
+    saveBtn.setAttribute('aria-label', 'Salvar nome da lista');
+    saveBtn.title = 'Salvar';
+    saveBtn.innerHTML = ICONS.check;
+
+    titleEl.replaceWith(input);
+    titleWrap.appendChild(saveBtn);
+
+    let settled = false;
+    const restoreHeader = () => {
+      saveBtn.remove();
+      if (input.isConnected) {
+        input.replaceWith(titleEl);
+      } else if (!titleEl.isConnected) {
+        titleWrap.appendChild(titleEl);
+      }
+      titleWrap.classList.remove('is-editing-title');
+      if (renameBtn) renameBtn.disabled = false;
+      this._editingHeader = false;
+      this._cancelHeaderEditFn = null;
+      this._virtualKeyboardOpen = false;
+      document.body.classList.remove('todo-inline-editing');
+      this._updateKeyboardViewport();
+      this._scheduleViewportSync([60, 220, 360]);
+    };
+
+    const commitHeaderEdit = async () => {
+      if (settled) return;
+      settled = true;
+      const nextName = input.value.trim();
+      if (document.activeElement === input) {
+        input.blur();
+      }
+      if (!nextName || nextName === activeList.name) {
+        restoreHeader();
         return;
       }
 
       try {
-        const saved = isEdit
-          ? await this.repo.saveTodoList({ ...existingList, name })
-          : await this.repo.saveTodoList({ name });
-
+        const saved = await this.repo.saveTodoList({ id: activeList.id, name: nextName });
         await this._setActiveList(saved.id);
-        if (!isEdit) {
-          this.closeDrawer();
-        }
-        this.modal.close();
-        this.showToast(`Lista "${saved.name}" ${isEdit ? 'renomeada' : 'criada'}.`);
-        await this.render({ resetScroll: !isEdit });
+        restoreHeader();
+        this.showToast(`Lista "${saved.name}" renomeada.`);
+        await this.render({ force: true });
       } catch (err) {
-        this.showToast(err?.message || `Não foi possível ${isEdit ? 'renomear' : 'criar'} a lista.`);
+        restoreHeader();
+        this.showToast(err?.message || 'Não foi possível renomear a lista.');
+        await this.render({ force: true });
+      }
+    };
+
+    const cancelHeaderEdit = () => {
+      if (settled) return;
+      settled = true;
+      if (document.activeElement === input) {
+        input.blur();
+      }
+      restoreHeader();
+    };
+    this._cancelHeaderEditFn = cancelHeaderEdit;
+
+    saveBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    saveBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      commitHeaderEdit();
+    });
+
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('focus', () => {
+      document.body.classList.add('todo-inline-editing');
+      this._updateKeyboardViewport();
+    });
+    input.addEventListener('keydown', async (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        await commitHeaderEdit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelHeaderEdit();
+      }
+    });
+    input.addEventListener('blur', () => {
+      if (!settled) {
+        commitHeaderEdit();
       }
     });
 
-    this.modal.open(isEdit ? 'Renomear Lista' : 'Nova Lista de Tarefas', form);
-    setTimeout(() => {
-      nameInput.focus();
-      if (isEdit) nameInput.select();
-    }, 30);
+    input.focus({ preventScroll: true });
+    input.select();
+    document.body.classList.add('todo-inline-editing');
+    this._updateKeyboardViewport();
   }
 
   _confirmDeleteListModal(list, itemCount) {

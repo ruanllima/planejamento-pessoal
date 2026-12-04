@@ -144,6 +144,7 @@ const DEFAULT_SETTINGS = {
   theme: 'dark',
   seeded: true,
   active_todo_list_id: DEFAULT_TODO_LIST_ID,
+  todo_completed_expanded: true,
   day_highlight_slots: DAY_HIGHLIGHT_TONES.map((t) => ({
     id: t.id,
     label: t.label,
