@@ -187,7 +187,7 @@ export class CompensationEngine {
     return plans;
   }
 
-  async handleManualDisplacement(displacedEvent, replacingEvent) {
+  async handleManualDisplacement(displacedEvent, replacingEvent, now = new Date()) {
     const orderedCategories = await this.repo.getCategories();
     const displacedCat = orderedCategories.find((c) => c.id === displacedEvent.category_id);
 
@@ -212,7 +212,8 @@ export class CompensationEngine {
     const plans = await this.findBestPlans(
       displacedEvent,
       orderedCategories,
-      allEvents
+      allEvents,
+      now
     );
 
     const reasonPrefix = `"${replacingEvent.title}" ocupou ${formatDayShort(displacedEvent.date)} (${SHIFTS[displacedEvent.shift.toUpperCase()].label}) e deslocou "${displacedEvent.title}".`;
@@ -234,15 +235,15 @@ export class CompensationEngine {
       summary: `${reasonPrefix} ${plans[0].summary}`
     };
 
-    return this._applyPlan(displacedEvent, displacedEvent, bestPlan, { markSourceAsFailed: false });
+    return this._applyPlan(displacedEvent, displacedEvent, bestPlan, { markSourceAsFailed: false, now });
   }
 
-  async toggleEventCompletionState(eventId) {
+  async toggleEventCompletionState(eventId, now = new Date()) {
     const allEvents = await this.repo.getEvents();
     const targetEvent = allEvents.find((e) => e.id === eventId);
     if (!targetEvent) throw new Error('Evento não encontrado.');
 
-    if (isEventInFuture(targetEvent)) {
+    if (isEventInFuture(targetEvent, now)) {
       return { state: 'blocked_future', compensated: false };
     }
 
@@ -268,16 +269,16 @@ export class CompensationEngine {
       return { state: 'done', compensated: false };
     }
 
-    const res = await this.markEventAsFailedAndCompensate(eventId);
+    const res = await this.markEventAsFailedAndCompensate(eventId, now);
     return { state: 'failed', ...res };
   }
 
-  async markEventAsFailedAndCompensate(eventId) {
+  async markEventAsFailedAndCompensate(eventId, now = new Date()) {
     const allEvents = await this.repo.getEvents();
     const targetEvent = allEvents.find((e) => e.id === eventId);
     if (!targetEvent) throw new Error('Evento não encontrado.');
 
-    if (isEventInFuture(targetEvent)) {
+    if (isEventInFuture(targetEvent, now)) {
       return { compensated: false, reason: 'Compromissos futuros não podem ser marcados como não realizados.' };
     }
 
@@ -307,7 +308,8 @@ export class CompensationEngine {
     const plans = await this.findBestPlans(
       updatedFailedEvent,
       orderedCategories,
-      refreshedEvents
+      refreshedEvents,
+      now
     );
 
     if (plans.length === 0) {
@@ -323,10 +325,10 @@ export class CompensationEngine {
     }
 
     const bestPlan = plans[0];
-    return this._applyPlan(updatedFailedEvent, targetEvent, bestPlan, { markSourceAsFailed: true });
+    return this._applyPlan(updatedFailedEvent, targetEvent, bestPlan, { markSourceAsFailed: true, now });
   }
 
-  async _applyPlan(sourceEvent, originalSnapshot, plan, { markSourceAsFailed = true } = {}) {
+  async _applyPlan(sourceEvent, originalSnapshot, plan, { markSourceAsFailed = true, now = new Date() } = {}) {
     const operationId = generateUUID();
     const snapshotBefore = markSourceAsFailed ? [originalSnapshot] : [];
     const eventsToSave = [];
@@ -385,7 +387,7 @@ export class CompensationEngine {
           compensation_log_id: logId,
           is_compensated: true
         };
-        if (isEventInFuture(movedTarget)) {
+        if (isEventInFuture(movedTarget, now)) {
           movedTarget.status = EVENT_STATUS.PENDING;
           movedTarget.manual_status_override = false;
         }

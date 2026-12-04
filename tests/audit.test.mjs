@@ -128,12 +128,13 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     });
     await repo.saveEventsBulk([evWork, evFree]);
 
-    const firstComp = await engine.markEventAsFailedAndCompensate('ev-work-1');
+    const fixedNow = new Date('2026-11-27T08:00:00');
+    const firstComp = await engine.markEventAsFailedAndCompensate('ev-work-1', fixedNow);
     assert.equal(firstComp.compensated, true);
     const logsAfterFirst = await repo.getCompensationLogs();
     assert.equal(logsAfterFirst.filter((l) => l.status !== 'reverted').length, 1);
 
-    const secondComp = await engine.markEventAsFailedAndCompensate('ev-work-1');
+    const secondComp = await engine.markEventAsFailedAndCompensate('ev-work-1', fixedNow);
     assert.equal(secondComp.compensated, false);
     const logsAfterSecond = await repo.getCompensationLogs();
     assert.equal(logsAfterSecond.filter((l) => l.status !== 'reverted').length, 1);
