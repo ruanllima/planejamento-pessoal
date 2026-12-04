@@ -253,11 +253,17 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     assert.equal(renamedMarket.id, market.id);
     assert.equal(renamedMarket.name, 'Supermercado');
 
-    const renamedDefault = await repo.saveTodoList({ ...initialLists[0], name: 'Inbox' });
+    const renamedDefault = await repo.saveTodoList({ id: DEFAULT_TODO_LIST_ID, name: 'Inbox' });
     assert.equal(renamedDefault.id, DEFAULT_TODO_LIST_ID);
     assert.equal(renamedDefault.is_default, true);
     assert.equal(renamedDefault.name, 'Inbox');
-    await assert.rejects(() => repo.saveTodoList({ ...market, name: 'inbox' }), /já existe/i);
+    const renamedDefaultAgain = await repo.saveTodoList({ id: DEFAULT_TODO_LIST_ID, name: 'Entrada' });
+    assert.equal(renamedDefaultAgain.is_default, true);
+    assert.equal(renamedDefaultAgain.created_at, renamedDefault.created_at);
+    const persistedDefault = (await repo.getTodoLists()).find((l) => l.id === DEFAULT_TODO_LIST_ID);
+    assert.equal(persistedDefault.is_default, true);
+    assert.equal(persistedDefault.created_at, renamedDefault.created_at);
+    await assert.rejects(() => repo.saveTodoList({ ...market, name: 'entrada' }), /já existe/i);
 
     await repo.saveTodoItem(createTodoItem({ list_id: DEFAULT_TODO_LIST_ID, title: 'Ficar na padrao' }));
     await repo.saveTodoItem(createTodoItem({ list_id: market.id, title: 'Comprar cafe' }));
@@ -283,10 +289,13 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
     assert.equal(checked.completed, true);
     assert.ok(checked.completed_at);
 
-    const edited = await repo.saveTodoItem({ ...checked, title: 'Revisar PR final' });
+    const edited = await repo.saveTodoItem({ id: created.id, title: 'Revisar PR final' });
     assert.equal(edited.id, created.id);
     assert.equal(edited.title, 'Revisar PR final');
+    assert.equal(edited.list_id, DEFAULT_TODO_LIST_ID);
+    assert.equal(edited.created_at, created.created_at);
     assert.equal(edited.completed, true);
+    assert.equal(edited.completed_at, checked.completed_at);
 
     const unchecked = await repo.toggleTodoItem(created.id);
     assert.equal(unchecked.completed, false);
@@ -299,20 +308,25 @@ describe('Auditoria Ritm — Testes Unitarios, Integracao e Regressao', () => {
 
   it('TODO-03: exportAll/importAll preservam listas e tarefas To-Do e aceitam backups legados', async () => {
     const customList = await repo.saveTodoList({ name: 'Estudos' });
+    await repo.saveSettings({ active_todo_list_id: customList.id });
     const todo = await repo.saveTodoItem(createTodoItem({ list_id: customList.id, title: 'Ler artigo' }));
 
     const exported = await repo.exportAll();
     assert.equal(exported.version, 6);
     assert.equal(exported.todo_lists.length, 2);
     assert.equal(exported.todo_items.length, 1);
+    assert.equal(exported.settings.active_todo_list_id, customList.id);
 
     await repo.clearAll();
+    assert.equal((await repo.getSettings()).active_todo_list_id, DEFAULT_TODO_LIST_ID);
     await repo.importAll(exported);
     const lists = await repo.getTodoLists();
     const items = await repo.getTodoItems(customList.id);
+    const settingsAfter = await repo.getSettings();
     assert.equal(lists.length, 2);
     assert.equal(items.length, 1);
     assert.equal(items[0].id, todo.id);
+    assert.equal(settingsAfter.active_todo_list_id, customList.id);
 
     const legacyBackup = {
       version: 5,

@@ -143,6 +143,7 @@ const DEFAULT_SETTINGS = {
   time_mode: 'shifts',
   theme: 'dark',
   seeded: true,
+  active_todo_list_id: DEFAULT_TODO_LIST_ID,
   day_highlight_slots: DAY_HIGHLIGHT_TONES.map((t) => ({
     id: t.id,
     label: t.label,
@@ -460,19 +461,26 @@ export class LocalStorageAdapter extends StorageRepository {
   async saveTodoList(list) {
     return this.commitAtomic(async () => {
       const lists = await this.getTodoLists();
-      const record = createTodoList({ ...list, updated_at: nowISO() });
+      const idx = list?.id ? lists.findIndex((existing) => existing.id === list.id) : -1;
+      const existing = idx >= 0 ? lists[idx] : null;
+      const record = createTodoList({
+        ...(existing || {}),
+        ...list,
+        is_default: existing ? existing.is_default : Boolean(list?.is_default),
+        created_at: existing ? existing.created_at : (list?.created_at || nowISO()),
+        updated_at: nowISO()
+      });
       const duplicate = lists.find(
-        (existing) =>
-          existing.id !== record.id &&
-          existing.name.toLowerCase() === record.name.toLowerCase()
+        (other) =>
+          other.id !== record.id &&
+          other.name.toLowerCase() === record.name.toLowerCase()
       );
       if (duplicate) {
         throw new Error('Já existe uma lista com esse nome.');
       }
 
-      const idx = lists.findIndex((existing) => existing.id === record.id);
       if (idx >= 0) {
-        lists[idx] = { ...lists[idx], ...record, is_default: lists[idx].is_default };
+        lists[idx] = record;
       } else {
         lists.push(record);
       }
@@ -526,13 +534,22 @@ export class LocalStorageAdapter extends StorageRepository {
     return this.commitAtomic(async () => {
       const lists = await this.getTodoLists();
       const validIds = new Set(lists.map((l) => l.id));
-      const targetListId = validIds.has(item?.list_id) ? item.list_id : DEFAULT_TODO_LIST_ID;
-      const record = createTodoItem({ ...item, list_id: targetListId, updated_at: nowISO() });
-
       const allItems = normalizeTodoItems(this._read(STORAGE_KEYS.TODO_ITEMS, []), validIds);
-      const idx = allItems.findIndex((existing) => existing.id === record.id);
+      const idx = item?.id ? allItems.findIndex((existing) => existing.id === item.id) : -1;
+      const existing = idx >= 0 ? allItems[idx] : null;
+
+      const candidateListId = item?.list_id ?? existing?.list_id ?? DEFAULT_TODO_LIST_ID;
+      const targetListId = validIds.has(candidateListId) ? candidateListId : DEFAULT_TODO_LIST_ID;
+      const record = createTodoItem({
+        ...(existing || {}),
+        ...item,
+        list_id: targetListId,
+        created_at: existing ? existing.created_at : (item?.created_at || nowISO()),
+        updated_at: nowISO()
+      });
+
       if (idx >= 0) {
-        allItems[idx] = { ...allItems[idx], ...record };
+        allItems[idx] = record;
       } else {
         allItems.unshift(record);
       }

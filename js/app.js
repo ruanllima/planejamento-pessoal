@@ -67,7 +67,6 @@ class RitmApp {
       container: document.getElementById('view-todo'),
       repo: this.repo,
       modal: this.modal,
-      onStateChange,
       showToast
     });
   }
@@ -190,8 +189,7 @@ class RitmApp {
       this.settingsSubpage = null;
     }
     if (tabName !== 'todo') {
-      this.todoView?.closeDrawer?.();
-      document.body.classList.remove('todo-keyboard-open');
+      this.todoView?.deactivate?.();
     } else {
       window.scrollTo(0, 0);
     }
