@@ -137,6 +137,30 @@ export class TodoView {
           </div>
         </header>
 
+        <div class="todo-composer-bar" id="todo-composer-bar">
+          <form class="todo-composer-form" id="todo-composer-form">
+            <textarea
+              rows="1"
+              class="todo-composer-input"
+              id="todo-new-input"
+              maxlength="240"
+              autocomplete="off"
+              enterkeyhint="done"
+              placeholder="Adicionar tarefa..."
+              aria-label="Nova tarefa"
+            ></textarea>
+            <button
+              type="submit"
+              class="todo-composer-submit"
+              id="todo-composer-submit"
+              aria-label="Adicionar tarefa"
+              disabled
+            >
+              ${ICONS.send}
+            </button>
+          </form>
+        </div>
+
         <div class="todo-scroll-area" id="todo-scroll-area">
           <div class="todo-items-list" id="todo-active-list"></div>
 
@@ -156,32 +180,8 @@ export class TodoView {
 
           <div class="todo-empty-state hidden" id="todo-empty-state">
             <p class="empty-state-title">Nenhuma tarefa nesta lista</p>
-            <p class="empty-state-desc">Digite abaixo para adicionar sua primeira tarefa rapidamente.</p>
+            <p class="empty-state-desc">Digite acima para adicionar sua primeira tarefa.</p>
           </div>
-        </div>
-
-        <div class="todo-composer-bar" id="todo-composer-bar">
-          <form class="todo-composer-form" id="todo-composer-form">
-            <input
-              type="text"
-              class="todo-composer-input"
-              id="todo-new-input"
-              maxlength="240"
-              autocomplete="off"
-              enterkeyhint="done"
-              placeholder="Adicionar tarefa..."
-              aria-label="Nova tarefa"
-            />
-            <button
-              type="submit"
-              class="todo-composer-submit"
-              id="todo-composer-submit"
-              aria-label="Adicionar tarefa"
-              disabled
-            >
-              ${ICONS.send}
-            </button>
-          </form>
         </div>
 
         <div class="todo-drawer-backdrop hidden" id="todo-drawer-backdrop" aria-hidden="true"></div>
@@ -234,7 +234,17 @@ export class TodoView {
     const drawerNewSave = this.container.querySelector('#todo-drawer-new-save');
     const completedToggle = this.container.querySelector('#todo-completed-toggle');
 
-    input.addEventListener('input', () => this._syncSubmitButtonState());
+    input.addEventListener('input', () => {
+      this._syncSubmitButtonState();
+      this._resizeComposerInput();
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
 
     if (shell) {
       shell.addEventListener('focusin', (e) => {
@@ -295,6 +305,7 @@ export class TodoView {
         await this.repo.saveTodoItem(item);
         await this._setActiveList(this.activeListId);
         input.value = '';
+        this._resizeComposerInput();
         this._syncSubmitButtonState();
         input.blur();
         this._syncKeyboardState();
@@ -492,6 +503,17 @@ export class TodoView {
       window.visualViewport.removeEventListener('scroll', this._vvHandler);
       this._vvHandler = null;
     }
+  }
+
+  _resizeComposerInput() {
+    const input = this.container.querySelector('#todo-new-input');
+    if (!input) return;
+    input.style.height = 'auto';
+    const lineHeight = parseFloat(getComputedStyle(input).lineHeight) || 20;
+    const maxHeight = Math.ceil(lineHeight * 2);
+    const nextHeight = Math.min(input.scrollHeight, maxHeight);
+    input.style.height = `${nextHeight}px`;
+    input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }
 
   _syncSubmitButtonState() {
