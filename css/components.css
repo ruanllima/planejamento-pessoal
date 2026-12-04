@@ -2488,7 +2488,6 @@ body.modal-open {
    ========================================================= */
 
 .todo-view-shell {
-  --todo-keyboard-offset: 0px;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -2592,7 +2591,7 @@ body.modal-open {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-top: var(--space-3);
-  padding-bottom: calc(154px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--space-4);
 }
 
 .todo-items-list {
@@ -2847,40 +2846,32 @@ body.modal-open {
   transform: rotate(-90deg);
 }
 
-/* Composer inferior fixo acima da barra de tarefas */
+/* Composer inferior ancorado no fluxo acima da barra de tarefas / teclado */
 .todo-composer-bar {
-  position: fixed;
-  left: 50%;
-  bottom: calc(78px + env(safe-area-inset-bottom, 0px) + var(--todo-keyboard-offset, 0px));
-  transform: translate3d(-50%, 0, 0);
-  width: min(480px, calc(100% - 28px));
-  z-index: 39;
+  flex-shrink: 0;
+  width: min(480px, 100%);
+  margin: 0 auto;
+  padding: 8px 0 calc(74px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: bottom 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
 }
 
 body.todo-inline-editing .todo-composer-bar {
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 
 @media (max-width: 839px) {
   body.todo-keyboard-open .todo-composer-bar {
-    bottom: calc(10px + var(--todo-keyboard-offset, 0px));
-  }
-
-  .todo-view-shell.is-composer-focused .todo-scroll-area {
-    padding-top: var(--space-3);
-    padding-bottom: 72px;
+    padding-bottom: 10px;
   }
 
   .todo-view-shell.is-composer-focused .todo-empty-state {
     padding: 20px 16px;
   }
 
-  body.is-todo-active.todo-keyboard-open .todo-drawer {
+  body.is-todo-active .todo-drawer {
+    top: var(--todo-vv-top, 0px);
     height: var(--todo-vv-height, 100dvh);
     bottom: auto;
   }
@@ -3183,14 +3174,9 @@ body.todo-inline-editing .todo-composer-bar {
 }
 
 @media (min-width: 840px) {
-  .todo-scroll-area {
-    padding-bottom: 92px;
-  }
-
   .todo-composer-bar {
-    left: calc(50% + 115px);
-    bottom: 20px;
-    width: min(640px, calc(100% - 278px));
+    width: min(640px, 100%);
+    padding: 12px 0 4px;
   }
 
   .todo-drawer {

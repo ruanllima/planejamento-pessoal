@@ -98,6 +98,7 @@ export class TodoView {
     this._renderDrawerLists(lists, allItems);
     this._syncDrawerState();
     this._syncSubmitButtonState();
+    this._syncKeyboardState();
 
     if (scrollArea) {
       scrollArea.scrollTop = resetScroll ? 0 : prevScrollTop;
@@ -405,8 +406,8 @@ export class TodoView {
       !document.body.classList.contains('modal-open');
 
     if (!isTodoVisible) {
-      shell.style.setProperty('--todo-keyboard-offset', '0px');
       shell.classList.remove('is-composer-focused');
+      document.documentElement.style.removeProperty('--todo-vv-top');
       document.documentElement.style.removeProperty('--todo-vv-height');
       document.body.classList.remove('todo-keyboard-open', 'todo-inline-editing');
       this._vvShrank = false;
@@ -436,6 +437,12 @@ export class TodoView {
           focusedInput = this._getFocusedTodoInput();
         }
       }
+
+      document.documentElement.style.setProperty('--todo-vv-top', `${Math.round(vv.offsetTop)}px`);
+      document.documentElement.style.setProperty('--todo-vv-height', `${Math.round(vv.height)}px`);
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
     }
 
     const isKeyboardOpen = Boolean(focusedInput);
@@ -445,17 +452,7 @@ export class TodoView {
       (focusedInput.classList.contains('todo-inline-input') ||
         focusedInput.classList.contains('todo-header-title-input'))
     );
-    const keyboardOffset = vv && isKeyboardOpen
-      ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-      : 0;
 
-    if (vv && isKeyboardOpen) {
-      document.documentElement.style.setProperty('--todo-vv-height', `${Math.round(vv.height)}px`);
-    } else {
-      document.documentElement.style.removeProperty('--todo-vv-height');
-    }
-
-    shell.style.setProperty('--todo-keyboard-offset', `${Math.round(keyboardOffset)}px`);
     shell.classList.toggle('is-composer-focused', isComposerFocused);
     document.body.classList.toggle('todo-keyboard-open', isKeyboardOpen);
     document.body.classList.toggle('todo-inline-editing', isInlineEditing);
@@ -477,11 +474,11 @@ export class TodoView {
 
     const shell = this.container.querySelector('.todo-view-shell');
     if (shell) {
-      shell.style.setProperty('--todo-keyboard-offset', '0px');
       shell.classList.remove('is-composer-focused');
     }
+    document.documentElement.style.removeProperty('--todo-vv-top');
     document.documentElement.style.removeProperty('--todo-vv-height');
-    document.body.classList.remove('todo-keyboard-open', 'todo-inline-editing');
+    document.body.classList.remove('todo-keyboard-open', 'todo-inline-editing', 'todo-drawer-open');
   }
 
   destroy() {
@@ -536,6 +533,7 @@ export class TodoView {
     drawer.classList.toggle('is-open', this.drawerOpen);
     drawer.setAttribute('aria-hidden', String(!this.drawerOpen));
     drawer.inert = !this.drawerOpen;
+    document.body.classList.toggle('todo-drawer-open', this.drawerOpen);
 
     backdrop.classList.toggle('hidden', !this.drawerOpen);
     backdrop.classList.toggle('is-open', this.drawerOpen);

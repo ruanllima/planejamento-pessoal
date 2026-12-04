@@ -64,14 +64,27 @@
 }
 
 @media (max-width: 839px) {
+  body.is-todo-active {
+    overflow: hidden;
+  }
+
+  body.is-todo-active .app-main.is-todo-view {
+    position: fixed;
+    top: var(--todo-vv-top, 0px);
+    left: 0;
+    right: 0;
+    height: var(--todo-vv-height, 100dvh);
+    z-index: 10;
+  }
+
+  body.is-todo-active.todo-drawer-open .app-main.is-todo-view {
+    z-index: 50;
+  }
+
   body.todo-keyboard-open .app-nav {
     opacity: 0;
     pointer-events: none;
     transform: translate3d(-50%, 24px, 0);
-  }
-
-  body.is-todo-active.todo-keyboard-open .app-main.is-todo-view {
-    height: var(--todo-vv-height, 100dvh);
   }
 }
 
