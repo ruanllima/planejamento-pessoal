@@ -2843,9 +2843,15 @@ body.modal-open {
 /* Composer superior como extensão quadrada e limpa do header */
 .todo-composer-bar {
   flex-shrink: 0;
-  width: 100%;
-  margin: 0;
-  padding: 0;
+  width: auto;
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 0 var(--space-4);
+  border-bottom: 2px solid var(--border-subtle);
+  transition: border-color var(--transition-fast);
+}
+
+.todo-composer-bar:focus-within {
+  border-bottom-color: var(--accent-secondary);
 }
 
 @media (max-width: 839px) {
@@ -2903,8 +2909,6 @@ body.modal-open {
   border-radius: 0;
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--border-subtle);
-  transition: border-color var(--transition-fast);
 }
 
 .todo-composer-input {
@@ -2928,10 +2932,6 @@ body.modal-open {
 
 .todo-composer-input:focus-visible {
   outline: none;
-}
-
-.todo-composer-form:focus-within {
-  border-bottom-color: var(--accent-secondary);
 }
 
 .todo-composer-input::placeholder {
@@ -3167,6 +3167,11 @@ body.modal-open {
 }
 
 @media (min-width: 840px) {
+  .todo-composer-bar {
+    margin: 0 calc(var(--space-6) * -1);
+    padding: 0 var(--space-6);
+  }
+
   .todo-scroll-area {
     padding-bottom: var(--space-6);
   }
