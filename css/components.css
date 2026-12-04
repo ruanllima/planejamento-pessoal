@@ -2544,15 +2544,15 @@ body.modal-open {
 }
 
 .todo-header-rename-btn {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-muted);
-  transition: color var(--transition-fast), background-color var(--transition-fast);
+  transition: opacity 120ms ease, color 120ms ease, transform 120ms ease;
 }
 
 .todo-header-rename-btn svg {
@@ -2561,7 +2561,13 @@ body.modal-open {
 
 .todo-header-rename-btn:hover {
   color: var(--text-primary);
-  background: var(--bg-elevated);
+  opacity: 0.8;
+}
+
+.todo-header-rename-btn:active {
+  color: var(--text-primary);
+  opacity: 0.45;
+  transform: scale(0.92);
 }
 
 .todo-list-title {
@@ -2802,6 +2808,12 @@ body.modal-open {
   opacity: 0.68;
 }
 
+.todo-swipe-shell.is-completed .todo-inline-input {
+  text-decoration: none;
+  color: var(--text-primary);
+  opacity: 1;
+}
+
 .todo-completed-section {
   margin-top: var(--space-4);
 }
@@ -2875,9 +2887,9 @@ body.todo-inline-editing .todo-composer-bar {
 }
 
 .todo-drawer-trigger {
-  width: 32px;
-  height: 32px;
-  margin-left: -4px;
+  width: 36px;
+  height: 36px;
+  margin-left: -6px;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
   display: inline-flex;

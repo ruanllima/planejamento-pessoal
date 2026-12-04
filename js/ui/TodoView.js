@@ -34,8 +34,9 @@ export class TodoView {
     this._creatingList = false;
     this._deletingIds = new Set();
     this._togglingIds = new Set();
-    this._virtualKeyboardOpen = false;
-    this._blurSyncTimers = [];
+    this._restingVvHeight = 0;
+    this._restingVvWidth = 0;
+    this._vvShrank = false;
     this._listsCache = [];
     this._allItemsCache = [];
     this._vvHandler = null;
@@ -234,42 +235,37 @@ export class TodoView {
 
     input.addEventListener('input', () => this._syncSubmitButtonState());
 
-    input.addEventListener('focus', () => {
-      const scrollArea = this.container.querySelector('#todo-scroll-area');
-      if (scrollArea) scrollArea.scrollTop = 0;
-      window.scrollTo(0, 0);
-      this._updateKeyboardViewport();
-      this._scheduleViewportSync([80, 260]);
-    });
-
-    input.addEventListener('blur', () => {
-      this._virtualKeyboardOpen = false;
-      this._updateKeyboardViewport();
-      this._scheduleViewportSync([60, 220, 380]);
-    });
-
     if (shell) {
+      shell.addEventListener('focusin', (e) => {
+        if (e.target === input) {
+          const scrollArea = this.container.querySelector('#todo-scroll-area');
+          if (scrollArea) scrollArea.scrollTop = 0;
+          window.scrollTo(0, 0);
+        }
+        this._syncKeyboardState();
+      });
+
+      shell.addEventListener('focusout', () => {
+        requestAnimationFrame(() => this._syncKeyboardState());
+      });
+
       shell.addEventListener('pointerdown', (e) => {
-        const activeEl = document.activeElement;
+        const activeEl = this._getFocusedTodoInput();
+        if (!activeEl) return;
         if (
           activeEl === input &&
           !e.target.closest('.todo-composer-form') &&
           !e.target.closest('.todo-drawer') &&
           !e.target.closest('.todo-drawer-trigger')
         ) {
-          input.blur();
-          this._virtualKeyboardOpen = false;
-          this._updateKeyboardViewport();
-          this._scheduleViewportSync([80, 260]);
+          activeEl.blur();
         } else if (
-          activeEl &&
-          activeEl.classList?.contains('todo-inline-input') &&
+          activeEl.classList.contains('todo-inline-input') &&
           !e.target.closest('.todo-item-card.is-editing')
         ) {
           activeEl.blur();
         } else if (
-          activeEl &&
-          activeEl.classList?.contains('todo-header-title-input') &&
+          activeEl.classList.contains('todo-header-title-input') &&
           !e.target.closest('.todo-header-title-left')
         ) {
           activeEl.blur();
@@ -299,10 +295,8 @@ export class TodoView {
         await this._setActiveList(this.activeListId);
         input.value = '';
         this._syncSubmitButtonState();
-        this._virtualKeyboardOpen = false;
         input.blur();
-        this._updateKeyboardViewport();
-        this._scheduleViewportSync([80, 280]);
+        this._syncKeyboardState();
         await this.render({ resetScroll: true });
       } catch (err) {
         this.showToast(err?.message || 'Não foi possível criar a tarefa.');
@@ -334,15 +328,6 @@ export class TodoView {
       drawerNewSave.addEventListener('pointerdown', (e) => {
         e.preventDefault();
       });
-      drawerNewInput.addEventListener('focus', () => {
-        this._updateKeyboardViewport();
-        this._scheduleViewportSync([80, 260]);
-      });
-      drawerNewInput.addEventListener('blur', () => {
-        this._virtualKeyboardOpen = false;
-        this._updateKeyboardViewport();
-        this._scheduleViewportSync([60, 220, 380]);
-      });
       drawerNewForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (this._creatingList) return;
@@ -355,11 +340,9 @@ export class TodoView {
           await this._setActiveList(created.id);
           drawerNewInput.value = '';
           drawerNewSave.disabled = true;
-          this._virtualKeyboardOpen = false;
           drawerNewInput.blur();
           this.closeDrawer();
-          this._updateKeyboardViewport();
-          this._scheduleViewportSync([80, 280]);
+          this._syncKeyboardState();
           this.showToast(`Lista "${created.name}" criada.`);
           await this.render({ resetScroll: true });
         } catch (err) {
@@ -390,32 +373,31 @@ export class TodoView {
     }
 
     if (window.visualViewport && !this._vvHandler) {
-      this._vvHandler = () => this._updateKeyboardViewport();
+      this._restingVvWidth = window.innerWidth;
+      this._restingVvHeight = window.visualViewport.height;
+      this._vvHandler = () => this._syncKeyboardState();
       window.visualViewport.addEventListener('resize', this._vvHandler, { passive: true });
       window.visualViewport.addEventListener('scroll', this._vvHandler, { passive: true });
     }
   }
 
-  _clearBlurSyncTimers() {
-    while (this._blurSyncTimers.length > 0) {
-      clearTimeout(this._blurSyncTimers.pop());
+  _getFocusedTodoInput() {
+    const el = document.activeElement;
+    if (!el || !this.container.contains(el)) return null;
+    if (
+      el.id === 'todo-new-input' ||
+      el.id === 'todo-drawer-new-input' ||
+      el.classList?.contains('todo-inline-input') ||
+      el.classList?.contains('todo-header-title-input')
+    ) {
+      return el;
     }
+    return null;
   }
 
-  _scheduleViewportSync(delays = [60, 220, 380]) {
-    this._clearBlurSyncTimers();
-    for (const ms of delays) {
-      const id = setTimeout(() => {
-        this._updateKeyboardViewport();
-      }, ms);
-      this._blurSyncTimers.push(id);
-    }
-  }
-
-  _updateKeyboardViewport() {
+  _syncKeyboardState() {
     const shell = this.container.querySelector('.todo-view-shell');
     const input = this.container.querySelector('#todo-new-input');
-    const drawerNewInput = this.container.querySelector('#todo-drawer-new-input');
     if (!shell) return;
 
     const isTodoVisible =
@@ -426,72 +408,69 @@ export class TodoView {
       shell.style.setProperty('--todo-keyboard-offset', '0px');
       shell.classList.remove('is-composer-focused');
       document.documentElement.style.removeProperty('--todo-vv-height');
-      document.documentElement.style.removeProperty('--todo-vv-offset-top');
-      document.body.classList.remove('todo-keyboard-open', 'todo-composer-focused', 'todo-inline-editing');
-      this._virtualKeyboardOpen = false;
+      document.body.classList.remove('todo-keyboard-open', 'todo-inline-editing');
+      this._vvShrank = false;
       return;
     }
 
     const vv = window.visualViewport;
-    let keyboardOffset = 0;
-    if (vv) {
-      keyboardOffset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    }
+    let focusedInput = this._getFocusedTodoInput();
 
-    if (keyboardOffset > 120) {
-      this._virtualKeyboardOpen = true;
-    } else if (this._virtualKeyboardOpen && keyboardOffset < 40) {
-      this._virtualKeyboardOpen = false;
-      const cur = document.activeElement;
-      if (
-        cur === input ||
-        cur === drawerNewInput ||
-        cur?.classList?.contains('todo-inline-input') ||
-        cur?.classList?.contains('todo-header-title-input')
-      ) {
-        cur.blur();
+    if (vv) {
+      if (this._restingVvWidth !== window.innerWidth) {
+        this._restingVvWidth = window.innerWidth;
+        this._restingVvHeight = vv.height;
+        this._vvShrank = false;
+      }
+
+      if (!focusedInput) {
+        this._restingVvHeight = Math.max(this._restingVvHeight, vv.height);
+        this._vvShrank = false;
+      } else {
+        const shrink = this._restingVvHeight > 0 ? this._restingVvHeight - vv.height : 0;
+        if (shrink > 120) {
+          this._vvShrank = true;
+        } else if (this._vvShrank && shrink < 75) {
+          this._vvShrank = false;
+          focusedInput.blur();
+          focusedInput = this._getFocusedTodoInput();
+        }
       }
     }
 
-    const activeEl = document.activeElement;
-    const isComposerFocused = activeEl === input;
-    const isCardInlineEditing = Boolean(activeEl && activeEl.classList?.contains('todo-inline-input'));
-    const isHeaderEditing = Boolean(activeEl && activeEl.classList?.contains('todo-header-title-input'));
-    const isDrawerNewFocused = activeEl === drawerNewInput;
-    const isInlineEditing = isCardInlineEditing || isHeaderEditing;
-    const isInputFocused = isComposerFocused || isInlineEditing || isDrawerNewFocused;
-    const isKeyboardOpen = isInputFocused || (this._virtualKeyboardOpen && keyboardOffset > 120);
+    const isKeyboardOpen = Boolean(focusedInput);
+    const isComposerFocused = focusedInput === input;
+    const isInlineEditing = Boolean(
+      focusedInput &&
+      (focusedInput.classList.contains('todo-inline-input') ||
+        focusedInput.classList.contains('todo-header-title-input'))
+    );
+    const keyboardOffset = vv && isKeyboardOpen
+      ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+      : 0;
 
     if (vv && isKeyboardOpen) {
       document.documentElement.style.setProperty('--todo-vv-height', `${Math.round(vv.height)}px`);
-      document.documentElement.style.setProperty('--todo-vv-offset-top', `${Math.round(vv.offsetTop)}px`);
     } else {
       document.documentElement.style.removeProperty('--todo-vv-height');
-      document.documentElement.style.removeProperty('--todo-vv-offset-top');
     }
 
-    shell.style.setProperty('--todo-keyboard-offset', `${isKeyboardOpen ? Math.round(keyboardOffset) : 0}px`);
+    shell.style.setProperty('--todo-keyboard-offset', `${Math.round(keyboardOffset)}px`);
     shell.classList.toggle('is-composer-focused', isComposerFocused);
     document.body.classList.toggle('todo-keyboard-open', isKeyboardOpen);
-    document.body.classList.toggle('todo-composer-focused', isComposerFocused);
     document.body.classList.toggle('todo-inline-editing', isInlineEditing);
   }
 
   deactivate() {
-    this._clearBlurSyncTimers();
     this.closeDrawer();
     if (this._editingHeader && this._cancelHeaderEditFn) {
       this._cancelHeaderEditFn();
     }
 
-    const newInput = this.container.querySelector('#todo-new-input');
-    const inlineInput = this.container.querySelector('.todo-inline-input');
-    const drawerInput = this.container.querySelector('#todo-drawer-new-input');
-    if (document.activeElement === newInput) newInput?.blur();
-    if (document.activeElement === inlineInput) inlineInput?.blur();
-    if (document.activeElement === drawerInput) drawerInput?.blur();
+    const focused = this._getFocusedTodoInput();
+    if (focused) focused.blur();
 
-    this._virtualKeyboardOpen = false;
+    this._vvShrank = false;
     this._editingItemId = null;
     this._editingHeader = false;
     this._cancelHeaderEditFn = null;
@@ -502,8 +481,7 @@ export class TodoView {
       shell.classList.remove('is-composer-focused');
     }
     document.documentElement.style.removeProperty('--todo-vv-height');
-    document.documentElement.style.removeProperty('--todo-vv-offset-top');
-    document.body.classList.remove('todo-keyboard-open', 'todo-composer-focused', 'todo-inline-editing');
+    document.body.classList.remove('todo-keyboard-open', 'todo-inline-editing');
   }
 
   destroy() {
@@ -528,11 +506,9 @@ export class TodoView {
   }
 
   openDrawer() {
-    this.container.querySelector('#todo-new-input')?.blur();
-    this.container.querySelector('.todo-inline-input')?.blur();
-    this.container.querySelector('.todo-header-title-input')?.blur();
-    this._virtualKeyboardOpen = false;
-    this._updateKeyboardViewport();
+    const focused = this._getFocusedTodoInput();
+    if (focused) focused.blur();
+    this._syncKeyboardState();
 
     this.drawerOpen = true;
     this._syncDrawerState();
@@ -545,8 +521,7 @@ export class TodoView {
     const drawerNewInput = this.container.querySelector('#todo-drawer-new-input');
     if (drawerNewInput && document.activeElement === drawerNewInput) {
       drawerNewInput.blur();
-      this._virtualKeyboardOpen = false;
-      this._updateKeyboardViewport();
+      this._syncKeyboardState();
     }
     this.drawerOpen = false;
     this._syncDrawerState();
@@ -963,8 +938,7 @@ export class TodoView {
       if (this._editingItemId === item.id) {
         this._editingItemId = null;
       }
-      this._virtualKeyboardOpen = false;
-      document.body.classList.remove('todo-inline-editing');
+      this._vvShrank = false;
     };
 
     const restoreDisplay = () => {
@@ -973,8 +947,7 @@ export class TodoView {
       card.classList.remove('is-editing');
       shell.classList.remove('is-editing');
       cleanupEditState();
-      this._updateKeyboardViewport();
-      this._scheduleViewportSync([60, 220, 360]);
+      this._syncKeyboardState();
     };
 
     const commitEdit = async () => {
@@ -998,8 +971,7 @@ export class TodoView {
         this.showToast(err?.message || 'Não foi possível salvar a tarefa.');
         await this.render({ force: true });
       } finally {
-        this._updateKeyboardViewport();
-        this._scheduleViewportSync([60, 220, 360]);
+        this._syncKeyboardState();
       }
     };
 
@@ -1023,10 +995,6 @@ export class TodoView {
 
     input.addEventListener('pointerdown', (e) => e.stopPropagation());
     input.addEventListener('input', autoResize);
-    input.addEventListener('focus', () => {
-      document.body.classList.add('todo-inline-editing');
-      this._updateKeyboardViewport();
-    });
     input.addEventListener('keydown', async (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') {
@@ -1038,12 +1006,7 @@ export class TodoView {
       }
     });
     input.addEventListener('blur', () => {
-      if (!settled) {
-        commitEdit();
-      } else {
-        this._updateKeyboardViewport();
-        this._scheduleViewportSync([60, 220, 360]);
-      }
+      if (!settled) commitEdit();
     });
 
     autoResize();
@@ -1054,8 +1017,7 @@ export class TodoView {
     } catch (_) {
       // Seleção de cursor opcional
     }
-    document.body.classList.add('todo-inline-editing');
-    this._updateKeyboardViewport();
+    this._syncKeyboardState();
     card.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     return input;
   }
@@ -1183,10 +1145,8 @@ export class TodoView {
       if (renameBtn) renameBtn.disabled = false;
       this._editingHeader = false;
       this._cancelHeaderEditFn = null;
-      this._virtualKeyboardOpen = false;
-      document.body.classList.remove('todo-inline-editing');
-      this._updateKeyboardViewport();
-      this._scheduleViewportSync([60, 220, 360]);
+      this._vvShrank = false;
+      this._syncKeyboardState();
     };
 
     const commitHeaderEdit = async () => {
@@ -1234,10 +1194,6 @@ export class TodoView {
     });
 
     input.addEventListener('pointerdown', (e) => e.stopPropagation());
-    input.addEventListener('focus', () => {
-      document.body.classList.add('todo-inline-editing');
-      this._updateKeyboardViewport();
-    });
     input.addEventListener('keydown', async (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') {
@@ -1256,8 +1212,7 @@ export class TodoView {
 
     input.focus({ preventScroll: true });
     input.select();
-    document.body.classList.add('todo-inline-editing');
-    this._updateKeyboardViewport();
+    this._syncKeyboardState();
   }
 
   _confirmDeleteListModal(list, itemCount) {
