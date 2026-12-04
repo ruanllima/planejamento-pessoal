@@ -800,7 +800,13 @@ export class TodoView {
         clearLongPress();
         if (Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy) * 1.1) {
           lockedAxis = 'x';
-          card.setPointerCapture?.(e.pointerId);
+          if (e.pointerType === 'mouse') {
+            try {
+              card.setPointerCapture?.(e.pointerId);
+            } catch (_) {
+              // Captura opcional
+            }
+          }
           shell.classList.add('is-swiping');
         } else {
           lockedAxis = 'y';
@@ -896,6 +902,16 @@ export class TodoView {
       }
     };
 
+    card.addEventListener(
+      'touchmove',
+      (e) => {
+        if (lockedAxis === 'x' && e.cancelable) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
     card.addEventListener('pointerup', finishGesture);
     card.addEventListener('pointercancel', (e) => {
       clearLongPress();
@@ -911,7 +927,7 @@ export class TodoView {
       clearLongPress();
     });
     card.addEventListener('lostpointercapture', (e) => {
-      if (e.pointerId !== activePointerId || lockedAxis !== 'x' || deleting) return;
+      if (e.pointerType !== 'mouse' || e.pointerId !== activePointerId || lockedAxis !== 'x' || deleting) return;
       activePointerId = null;
       lockedAxis = null;
       resetCard();

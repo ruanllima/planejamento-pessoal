@@ -2491,7 +2491,8 @@ body.modal-open {
 
 .todo-header {
   flex-shrink: 0;
-  padding: 2px 0 var(--space-2);
+  padding: 2px 0 var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .todo-header-title-wrap {
